@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<!-- Puxa Malinha v0.6 – página única (estilos e código incluídos). Versão instalável (GitHub Pages). Não cole este arquivo no Apps Script. -->
+<html lang="pt-BR">
+<head>
+  
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#123D56">
+  <title>Puxa Malinha</title>
+  <!-- Instalação no celular -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Planejamento e controle de viagens">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Puxa Malinha">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <style>body{padding-top:env(safe-area-inset-top)}header.top{top:0}</style>
+  <script>
+  /* =====================================================================
+     Link da implantação do Apps Script (Implantar › Gerenciar implantações),
+     o que termina em /exec. Ao publicar uma Nova versão na MESMA implantação, o link não muda.
+     ===================================================================== */
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwGVJOQnrBo_iG6TBDtjSDGJP_Hfy6LB1nOVQ1binYfwRPMkuVQ6Q6HIAhBBRjajqOeZA/exec';
+
+  /* Ponte: o app foi escrito para rodar dentro do Apps Script (google.script.run).
+     Aqui, fora dele, cada chamada vira um envio ao Apps Script (doPost), como no Bue Calendar. */
+  window.google = { script: { get run() {
+    let ok = function () { }, falha = function () { };
+    const o = {
+      withSuccessHandler: function (f) { ok = f; return o; },
+      withFailureHandler: function (f) { falha = f; return o; },
+      api: function () {
+        const args = Array.prototype.slice.call(arguments);
+        if (!navigator.onLine) { setTimeout(function () { falha(new Error('Sem conexão com a internet.')); }, 0); return; }
+        fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'api', args: args }) })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+          .then(function (t) {
+            let j; try { j = JSON.parse(t); } catch (e) { throw new Error('resposta inesperada do servidor. Confira se a implantação está com acesso "Qualquer pessoa" e se foi publicada uma Nova versão.'); }
+            if (j && j.ok) ok(j.r); else falha(new Error((j && j.erro) || 'Erro no servidor.'));
+          })
+          .catch(function (e) { falha(new Error(navigator.onLine ? 'Não consegui falar com o servidor: ' + e.message : 'Sem conexão com a internet.')); });
+      }
+    };
+    return o;
+  } } };
+  </script>
+  <style>
+/* ===== Puxa Malinha – identidade visual v0.4 =====
+   Azul profundo, fotografia, cartões arredondados e navegação por ícones. */
+:root{
+  --navy:#123D56;--teal:#167C9B;--light:#E0F0F5;--gold:#E9AD54;--ink:#1E293B;--muted:#64748B;--bg:#F7F9FC;--line:#E5EAF0;
+  --pri:var(--navy);--pri2:var(--teal);--pri3:var(--light);--acc:var(--gold);
+  --tx:var(--ink);--mut:var(--muted);--bd:var(--line);--card:#fff;
+  --ok:#15803D;--bad:#DC2626;--warn:#B45309;
+  --c-transp:#167C9B;--c-hosp:#818CF8;--c-alim:#E9AD54;--c-tur:#50A58B
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{color:var(--navy);margin:0 0 12px}
+h1{font-size:28px;letter-spacing:-.7px}h2{font-size:21px;letter-spacing:-.35px}
+h3{font-size:17px;display:flex;align-items:center;gap:9px}
+h4{font-size:14px;margin:18px 0 8px;display:flex;align-items:center;gap:7px}
+h3 .ico{color:var(--teal);width:22px;height:22px}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.ico{width:21px;height:21px;vertical-align:middle;flex:none;display:inline-block}
+.boot{padding:60px 20px;text-align:center;font-size:17px;color:var(--muted)}
+
+/* ---------- cabeçalho ---------- */
+header.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--line);
+  padding:12px max(18px,calc((100vw - 1120px)/2));box-shadow:0 2px 12px #123d5605}
+.brand{display:flex;gap:11px;align-items:center;font-weight:800;color:var(--navy);font-size:21px;letter-spacing:-.6px;cursor:pointer;line-height:1.1}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0;margin-top:3px}
+.logo{width:44px;height:44px;display:grid;place-items:center;background:var(--navy);color:#fff;border-radius:13px;flex:none}
+.logo .ico{width:27px;height:27px}
+header.top .sp{flex:1}
+header.top .user{font-size:12px;color:var(--muted)}
+.iconbtn{border:0;background:transparent;color:var(--navy);padding:9px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font:inherit;font-weight:600}
+.iconbtn:hover{background:var(--light)}
+
+/* ---------- navegação inferior ---------- */
+nav.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px #123d5608;
+  padding:7px max(10px,calc((100vw - 640px)/2)) calc(7px + env(safe-area-inset-bottom));gap:6px}
+nav.bottom button{flex:1;min-width:0;border:0;background:#fff;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:12px;font-weight:500;padding:7px 4px;border-radius:10px;cursor:pointer}
+nav.bottom button.on{color:var(--teal);font-weight:700}
+nav.bottom button:hover{background:var(--bg)}
+
+/* ---------- estrutura ---------- */
+.wrap{max-width:1120px;margin:0 auto;padding:22px 20px 110px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 3px 12px #123d5608}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 14px}
+.sectionhead h2{margin:0}
+.eyebrow{font-size:11px;letter-spacing:1.3px;font-weight:700;text-transform:uppercase}
+
+/* ---------- hero (início) ---------- */
+.hero{background:var(--navy);color:#fff;border-radius:22px;overflow:hidden;box-shadow:0 8px 24px #123d5611;margin-bottom:20px}
+.hero .pad{padding:25px}
+.hero h1,.hero h2{color:#fff}
+.hero .eyebrow,.hero small,.hero .mut{color:#C3DFEC}
+.dashboard-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.dashboard-stats>div{border-left:1px solid #527486;padding-left:13px}
+.dashboard-stats>div:first-child{border:0;padding-left:0}
+.dashboard-stats .stat{font-size:34px;font-weight:800;line-height:1.1}
+.dashboard-stats small{display:block}
+
+/* ---------- cartões de viagem ---------- */
+.trip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.trip{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 5px 20px #123d560a;display:flex;flex-direction:column}
+.trip .pad{padding:19px;display:flex;flex-direction:column;flex:1}
+.trip h2{margin:0;font-size:23px}
+.trip .mut{margin:5px 0 4px}
+.photo{position:relative;aspect-ratio:16/8;overflow:hidden;background:#DCECF2}
+.photo img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.photo.empty{background:linear-gradient(140deg,#D5EAF2,#F0F5F7 60%,#B7D8E7);display:grid;place-items:center;color:var(--navy)}
+.photo .placeholder{display:flex;flex-direction:column;align-items:center;gap:9px;font-size:12px;text-align:center}
+.photo .placeholder .ico{width:38px;height:38px;color:var(--teal)}
+.photo:not(.empty) .placeholder{display:none}
+.photo-action{position:absolute;right:10px;bottom:10px;border:0;border-radius:10px;background:#fff;color:var(--navy);box-shadow:0 2px 10px #123d5626;font:inherit;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;padding:8px 10px;cursor:pointer}
+.meta{display:flex;gap:15px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 0}
+.meta span{display:flex;gap:5px;align-items:center}.meta .ico{width:16px;height:16px}
+.money-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--line);padding-top:15px;margin-top:4px}
+.money-grid small{display:block;margin-bottom:4px;color:var(--muted)}
+.money-grid .stat{font-size:22px;font-weight:800;letter-spacing:-.6px;color:var(--navy);overflow-wrap:anywhere}
+.money-grid .stat.good{color:var(--ok)}
+.money-grid .stat.tbd{font-size:15px;color:var(--muted);font-weight:600}
+.progress-label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:16px;font-size:12px;color:var(--muted)}
+.status-text{color:var(--teal);font-weight:700}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:7px 0 12px}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:9px}
+.trip .full{margin-top:auto}
+
+/* ---------- etapas ---------- */
+.stage-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 8px}
+.stage-strip .stage{border:0;background:#F4F7FA;color:var(--muted);padding:10px 3px;display:flex;flex-direction:column;align-items:center;gap:5px;border-radius:12px;font:inherit;font-size:11px;text-align:center;line-height:1.2}
+.stage-strip button.stage{cursor:pointer;font-size:12px;padding:12px 4px}
+.stage-strip button.stage:hover{background:var(--light)}
+.stage-strip .done{color:var(--ok);background:#EEF7F1}
+.stage-strip .active{color:var(--teal);background:var(--light);font-weight:700;box-shadow:inset 0 0 0 1px #B6D9E5}
+.stage-strip .ico{width:23px;height:23px}
+
+/* ---------- cabeçalho da viagem ---------- */
+.triphead{margin:0 0 4px}
+.triphead .photo{aspect-ratio:21/5;max-height:260px;width:100%}
+.triphead .photo.empty{aspect-ratio:auto;height:120px}
+.triphead .photo.empty .placeholder{flex-direction:row}
+.triphead .pad{padding:22px}
+.triphead .row1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tname{flex:1 1 240px;font:inherit;font-size:27px;font-weight:800;letter-spacing:-.7px;color:#fff;background:transparent;border:1px dashed transparent;border-radius:10px;padding:2px 8px;margin-left:-8px;min-width:0}
+.tname:hover{border-color:#527486}.tname:focus{background:#ffffff14;outline:2px solid #6BC5A5}
+.triphead select{max-width:230px;font-size:13px;color:var(--navy)}
+.triphead .meta{color:#C3DFEC;margin:6px 0 0}
+.triphead .stats-inline{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-top:17px}
+.stats-inline small{display:block;color:#C3DFEC}.stats-inline b{font-size:22px}
+.triphead .bar{background:#527486;margin-top:16px}.triphead .bar i{background:#6BC5A5}
+.subnav{display:flex;gap:7px;overflow-x:auto;margin:4px 0 18px;padding-bottom:3px;align-items:center}
+.subnav button{border:1px solid var(--line);background:#fff;color:var(--navy);white-space:nowrap;display:flex;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:600;border-radius:10px;padding:8px 12px;cursor:pointer}
+.subnav button.on{background:var(--light);border-color:#B6D9E5;color:var(--teal)}
+.subnav .rates{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* ---------- badges ---------- */
+.badge{font-size:11px;padding:4px 10px;border-radius:20px;background:#E5E7EB;color:#374151;white-space:nowrap;font-weight:600}
+.st-planejamento{background:#DBEAFE;color:#1E40AF}.st-preparativos{background:#FEF3C7;color:#92400E}
+.st-execucao{background:#DCFCE7;color:#166534}.st-concluida{background:#E5E7EB;color:#374151}
+.pill{display:inline-block;padding:2px 8px;border-radius:8px;font-size:11px;background:var(--light);color:var(--navy);margin:1px}
+
+/* ---------- formulários ---------- */
+label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px;margin-bottom:6px}
+input,select,textarea{font:inherit;font-size:14px;color:var(--ink);border:1px solid #D6DFE7;border-radius:9px;padding:8px 10px;background:#fff;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);border-color:transparent}
+input::placeholder{color:#B4BFCB;font-style:italic}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.row>label{flex:0 1 auto}.row>label.grow{flex:1 1 220px}
+.sp{flex:1}
+.w60{width:60px}.w70{width:76px}.w80{width:88px}.w90{width:100px}.w120{width:130px}
+
+/* ---------- botões ---------- */
+.btn{font:inherit;font-size:14px;font-weight:650;border:0;color:var(--navy);background:var(--light);border-radius:10px;padding:9px 13px;cursor:pointer;margin:6px 6px 0 0;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{box-shadow:0 3px 12px #123d5618}
+.btn.pri{background:var(--navy);color:#fff}
+.btn.acc{background:var(--gold);color:var(--navy)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.full,.full{width:100%;justify-content:center;margin-top:12px}
+.btn.dang{background:#FDECEC;color:var(--bad)}
+.btn .ico{width:18px;height:18px}
+.ic{border:0;background:transparent;cursor:pointer;font-size:15px;padding:4px 6px;border-radius:8px;color:var(--muted);display:inline-flex;align-items:center}
+.ic:hover{background:var(--light);color:var(--navy)}
+.ic .ico{width:18px;height:18px}
+
+/* ---------- textos ---------- */
+.mut{color:var(--muted)}.small{font-size:12px}
+.hint{font-size:12px;color:var(--muted);margin:8px 0 0}
+.warn{color:var(--warn);font-weight:600}
+.pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
+.sug{color:var(--teal);cursor:pointer;font-size:11px;text-decoration:underline}
+
+/* ---------- tabelas ---------- */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{color:var(--muted);text-align:left;font-weight:600;white-space:nowrap;font-size:12px;border-bottom:1px solid var(--line)}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;background:#F4F8FA;color:var(--navy)}
+.nw{white-space:nowrap}
+.tbl-in input,.tbl-in select{width:100%;min-width:70px}
+.tbl-in input[type=datetime-local]{min-width:185px}
+
+/* ---------- KPIs ---------- */
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}
+.kpi{background:#F0F6F9;border:1px solid #DCEBF2;border-radius:14px;padding:12px 15px;min-width:150px;flex:1 1 150px}
+.kpi b{display:block;font-size:22px;color:var(--navy);letter-spacing:-.5px;margin-top:2px}
+.kpi span{font-size:12px;color:var(--muted)}
+
+/* ---------- cidades / blocos ---------- */
+.city{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:#fff}
+.cityh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cityh>b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--light);color:var(--navy);font-size:13px;flex:none}
+.cityh input{font-weight:700;font-size:16px;flex:1;color:var(--navy)}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:8px 12px}
+legend{font-size:12px;color:var(--teal);font-weight:700;display:flex;align-items:center;gap:6px;padding:0 4px}
+legend .ico{width:16px;height:16px}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+
+/* ---------- dias e eventos ---------- */
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;cursor:pointer;text-align:center;min-width:92px;font:inherit;font-size:12px;line-height:1.3;color:var(--navy)}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip small{opacity:.8}
+.ev{border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.ev.conf{border-left-color:var(--bad);background:#FFF7F7}
+.ev .evt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.ev .evt input[type=time]{width:110px}
+.ev .evt .tt{flex:1 1 200px;font-weight:700;color:var(--navy)}
+.ev .real{background:#F0F7F3;border-radius:10px;padding:8px;margin-top:8px}
+.cat-Transporte{border-left-color:var(--c-transp)}.cat-Hospedagem{border-left-color:var(--c-hosp)}
+.cat-Alimentação{border-left-color:var(--c-alim)}.cat-Turismo{border-left-color:var(--c-tur)}
+
+/* ---------- login ---------- */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(140deg,#123D56,#167C9B 70%,#E9AD54)}
+.login .card{width:100%;max-width:380px;padding:28px;border:0;box-shadow:0 18px 50px #0003}
+.login .logo{width:62px;height:62px;border-radius:18px;margin:0 auto 12px}
+.login .logo .ico{width:38px;height:38px}
+.login h1{text-align:center;margin-bottom:2px}
+.login p.mut{text-align:center;margin:0 0 18px}
+
+/* ---------- modal / avisos ---------- */
+.ov{position:fixed;inset:0;background:#123d5666;display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:40px 12px}
+.modal{max-width:470px;width:100%}
+.modal label input,.modal label select{width:100%}
+.empty-card{text-align:center;padding:36px 22px;border:1px dashed #B8D4DF;background:#fff;border-radius:18px;color:var(--muted)}
+.empty-card .ico{width:45px;height:45px;color:var(--teal)}
+.empty-card h2{margin:14px 0 6px}
+#busy{display:none;position:fixed;right:14px;bottom:80px;background:var(--navy);color:#fff;font-size:12px;padding:6px 12px;border-radius:20px;z-index:60}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:70;display:flex;flex-direction:column;gap:6px;align-items:center}
+#toast div{background:var(--navy);color:#fff;padding:10px 15px;border-radius:10px;font-size:13px;box-shadow:0 4px 14px #0003;max-width:90vw}
+#toast .err{background:var(--bad)}#toast .warn{background:var(--warn)}
+.files a{display:inline-block;margin:2px 6px 2px 0}
+
+@media(prefers-reduced-motion:no-preference){.btn,.trip,.chip{transition:box-shadow .15s,transform .15s}.trip:hover{box-shadow:0 10px 28px #123d5618}}
+@media(max-width:650px){
+  header.top{padding:10px 14px}.brand{font-size:19px}.logo{width:40px;height:40px}header.top .user{display:none}
+  .wrap{padding:14px 12px 100px}.card{padding:15px;border-radius:16px}
+  .hero .pad{padding:19px}.dashboard-stats{grid-template-columns:repeat(2,1fr);gap:15px}
+  .dashboard-stats>div:nth-child(3){border:0;padding-left:0}.dashboard-stats .stat{font-size:28px}
+  .trip-grid{grid-template-columns:1fr}.trip .pad{padding:16px}
+  .triphead .photo{aspect-ratio:21/9}.triphead .photo.empty{height:96px}.triphead .photo.empty .placeholder span{display:none}.triphead .pad{padding:17px}.tname{font-size:22px}
+  .triphead .stats-inline{grid-template-columns:repeat(2,1fr)}
+  .stage-strip .stage,.stage-strip button.stage{font-size:10px}
+  .money-grid .stat{font-size:19px}h1{font-size:24px}
+  nav.bottom button{font-size:11px}
+  .subnav .rates{display:none}
+}
+
+/* ===== v0.6 ===== */
+/* cartões retráteis: título sempre visível, botão discreto à direita */
+section.card>h3:first-child{padding-right:4px}
+.fold-b{margin-left:auto;border:0;background:transparent;color:#94A3B8;cursor:pointer;border-radius:8px;padding:3px;display:inline-flex;flex:none}
+.fold-b:hover{background:var(--light);color:var(--navy)}
+.fold-b .ico{width:18px;height:18px;color:inherit}
+section.card.folded{padding-top:14px;padding-bottom:14px}
+section.card.folded>*:not(h3){display:none!important}
+section.card.folded>h3{margin:0}
+/* caixas de seleção com texto */
+label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px;cursor:pointer;white-space:nowrap}
+.login label.chk{margin:4px 0 2px}
+/* data + hora */
+.ghost{color:#9AA8B6!important;font-style:italic}
+.dtw{display:flex;gap:4px;align-items:center;min-width:250px}
+.dtw input[type=date]{min-width:140px}
+.tpw{position:relative;display:inline-flex;align-items:center;gap:2px}
+.tpw .hh{width:64px;min-width:64px;text-align:center}
+.tpop{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #123d5626;padding:10px;width:232px}
+.tpop-t{font-size:12px;color:var(--muted);font-weight:700;margin:0 0 6px 2px}
+.tpop-g{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tpop-g button{border:0;background:#F4F7FA;color:var(--navy);border-radius:8px;padding:7px 0;font:inherit;font-size:13px;cursor:pointer}
+.tpop-g button:hover{background:var(--light);color:var(--teal);font-weight:700}
+.tbl-trechos select{min-width:118px}.tbl-trechos [data-f=de]{min-width:120px}.tbl-trechos [data-f=valor]{min-width:96px}
+/* programação: lista enxuta (execução), sugestão de embarque e evento já pago */
+.evl{border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:12px;background:#fff;margin-bottom:8px}
+.evl-h{display:flex;align-items:center;gap:10px;padding:9px 10px;flex-wrap:wrap}
+.evl-t{font-variant-numeric:tabular-nums;font-weight:700;color:var(--navy);white-space:nowrap;font-size:14px}
+.evl-tt{border:0;background:transparent;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;padding:0;flex:1 1 160px;min-width:0}
+.evl-tt:hover{color:var(--teal);text-decoration:underline}
+.evl-x{margin-left:auto;color:#94A3B8}
+.evl-b{border:0!important;border-top:1px solid var(--line)!important;border-radius:0 0 12px 12px;margin:0;background:transparent}
+.evl.aberto{box-shadow:0 4px 14px #123d5612}
+.evl.emb{border-style:dashed;border-left:5px dashed #B6D9E5;background:#FAFCFD;opacity:.72}
+.evl.emb .evl-t,.evl.emb .evl-tt{color:var(--muted);font-weight:500;cursor:default;text-decoration:none}
+.evl.emb .small{color:var(--muted)}
+.ev.pago,.evl.pago{background:#ECF8EF;border:1px solid #166534;border-left:5px solid #166534}
+.evl.pago .evl-b{background:transparent}
+.pill.pg{background:#166534;color:#fff}
+tr.evpre td{background:#F3FAF5}
+.ev .real label.chk{align-self:center}
+@media(max-width:650px){nav.bottom button{font-size:10px;padding:7px 2px}.dtw{min-width:230px}}
+</style>
+  <script>
+  /* Guarda de inicialização: se o app não conseguir abrir, mostra o motivo em vez de ficar
+     parado em "Carregando…". Fica antes do App para capturar até erro de sintaxe. */
+  window.PM_BOOT = { ok: false, erros: [] };
+  window.addEventListener('error', function (e) { PM_BOOT.erros.push((e && e.message) || 'erro desconhecido'); if (!PM_BOOT.ok) pmFalhaBoot(); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; PM_BOOT.erros.push((r && r.message) || String(r)); });
+  function pmLimparSessao() { try { localStorage.removeItem('pm_tok'); } catch (x) { } location.reload(); }
+  function pmFalhaBoot(motivo) {
+    if (PM_BOOT.ok) return;
+    var el = document.getElementById('app'); if (!el) return;
+    var bz = document.getElementById('busy'); if (bz) bz.style.display = 'none';
+    var det = (motivo ? [motivo] : []).concat(PM_BOOT.erros).filter(Boolean);
+    if (!navigator.onLine || /sem conex|failed to fetch|load failed|networkerror|falar com o servidor/i.test(det.join(' '))) { el.innerHTML = '<div class="login"><div class="card"><h2>Sem conexão com a internet</h2><p class="mut">O Puxa Malinha precisa de internet para ler e gravar na planilha. Seus dados estão seguros: assim que a conexão voltar, toque em Tentar de novo.</p><button class="btn pri full" onclick="location.reload()">Tentar de novo</button></div></div>'; return; }
+    el.innerHTML = '<div class="login"><div class="card"><h2>Não consegui abrir o app</h2>' +
+      (PM_BOOT.erros.length
+        ? '<p class="mut small">Ocorreu um erro no código do app neste navegador. Confira se o arquivo <b>Index</b> foi colado por inteiro no Apps Script e se foi publicada uma <b>Nova versão</b>. Abra também o link do app com <b>?teste=1</b> no final. Envie o detalhe técnico abaixo para correção.</p>'
+        : '<p class="mut small">O servidor não respondeu. Isso costuma acontecer quando há <b>mais de uma conta Google</b> conectada no navegador.</p>') +
+      '<ol class="small" style="padding-left:18px;line-height:1.6"><li>Abra o link numa <b>janela anônima</b> e entre só com a sua conta, <b>ou</b></li>' +
+      '<li>Saia das outras contas Google deste navegador e abra o link de novo.</li></ol>' +
+      (det.length ? '<p class="hint">Detalhe técnico: ' + det.join(' · ').replace(/[<>&]/g, '') + '</p>' : '') +
+      '<button class="btn pri full" onclick="location.reload()">Tentar de novo</button>' +
+      '<button class="btn full" onclick="pmLimparSessao()">Entrar novamente (limpar sessão)</button></div></div>';
+  }
+  setTimeout(function () { pmFalhaBoot('tempo esgotado ao carregar (30 s)'); }, 30000);
+  </script>
+</head>
+<body>
+  <div id="app"><div class="boot">🧳 Carregando Puxa Malinha…</div></div>
+  <div id="busy">salvando…</div>
+  <div id="toast"></div>
+  <input type="file" id="file-in" multiple style="display:none">
+  <script>
+/* =====================================================================
+   PUXA MALINHA – interface (cliente)
+   ===================================================================== */
+
+/* ---------------- utilidades ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { if (v === '' || v == null) return 0; const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+const has = v => v !== '' && v != null;
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2);
+const J = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const addD = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fmtD = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+const fmtDs = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
+const fmtDT = s => s ? fmtD(s.slice(0, 10)) + ' ' + s.slice(11, 16) : '';
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const wd = s => WD[new Date(s + 'T00:00:00Z').getUTCDay()];
+const toMin = s => { if (!s) return null; const m = String(s).trim().match(/^(\d{1,2}):(\d{2})$/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const fromMin = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const byOrd = (a, b) => num(a.ordem) - num(b.ordem);
+const sum = (arr, f) => arr.reduce((s, x) => s + (f ? f(x) : x), 0);
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function money(v, cur) { cur = cur || 'BRL'; try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur }).format(v || 0); } catch (e) { return (v || 0).toFixed(2) + ' ' + cur; } }
+const n2 = v => (v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const n0 = v => Math.round(v || 0).toLocaleString('pt-BR');
+const sig = (v, cur) => `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${money(Math.abs(v), cur)}</span>`;
+function rate(cur) { return (S.rates && S.rates[cur]) || null; }
+function toBRL(v, cur) { if (!v) return 0; if (!cur || cur === 'BRL') return v; const r = rate(cur); return r ? v * r.brl : 0; }
+function toUSD(v, cur) { if (!v) return 0; if (cur === 'USD') return v; const r = rate(cur); return r ? v * r.usd : 0; }
+function fromUSD(v, cur) { if (cur === 'USD') return v; const r = rate(cur); return r && r.usd ? v / r.usd : 0; }
+function quote(cur) { if (!cur || cur === 'BRL') return 'R$ 1,00'; const r = rate(cur); return r ? `1 ${cur} = ${money(r.brl, 'BRL')}` : 'sem cotação'; }
+function opts(list, sel) { return list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`; }).join(''); }
+
+/* ---------------- constantes ---------------- */
+const CATS = ['Transporte', 'Hospedagem', 'Alimentação', 'Turismo'];
+const CATS_EV = ['Turismo', 'Alimentação', 'Transporte', 'Hospedagem'];
+const CATS_G = ['Alimentação', 'Transporte', 'Turismo', 'Hospedagem', 'Pessoal'];
+const CATS_DIA = ['Turismo', 'Alimentação', 'Transporte'];
+const MODAIS = ['Aéreo', 'Ferroviário', 'Aquaviário', 'Ônibus', 'Carro'];
+const RATEIOS = { pp: 'Valor por pessoa (≥2 anos)', pagantes: 'Total ÷ pagantes (≥2 anos)', adultos: 'Total ÷ adultos (≥18)', todos: 'Total ÷ todos' };
+const STATUS = { planejamento: 'Planejamento inicial', preparativos: 'Preparativos', execucao: 'Em execução', concluida: 'Concluída' };
+const TABS = [['plan', '1. Planejamento inicial'], ['prep', '2. Preparativos'], ['exec', '3. Execução'], ['rel', '4. Relatório final'], ['arq', '📎 Arquivos']];
+const ALL_LIVELO = 3.5, LIVELO_USD = 4; // 1 ALL = 3,5 Livelo ; 4 Livelo = US$ 1
+const PAISES = [['Brasil', 'BRL'], ['Argentina', 'ARS'], ['Chile', 'CLP'], ['Uruguai', 'UYU'], ['Paraguai', 'PYG'], ['Bolívia', 'BOB'], ['Peru', 'PEN'], ['Colômbia', 'COP'],
+['México', 'MXN'], ['Estados Unidos', 'USD'], ['EUA', 'USD'], ['Canadá', 'CAD'], ['Portugal', 'EUR'], ['Espanha', 'EUR'], ['França', 'EUR'], ['Itália', 'EUR'], ['Alemanha', 'EUR'],
+['Holanda', 'EUR'], ['Países Baixos', 'EUR'], ['Bélgica', 'EUR'], ['Áustria', 'EUR'], ['Grécia', 'EUR'], ['Irlanda', 'EUR'], ['Finlândia', 'EUR'], ['Croácia', 'EUR'], ['Luxemburgo', 'EUR'],
+['Eslovênia', 'EUR'], ['Malta', 'EUR'], ['Reino Unido', 'GBP'], ['Inglaterra', 'GBP'], ['Escócia', 'GBP'], ['Suíça', 'CHF'], ['Dinamarca', 'DKK'], ['Suécia', 'SEK'], ['Noruega', 'NOK'],
+['Islândia', 'ISK'], ['Polônia', 'PLN'], ['República Tcheca', 'CZK'], ['Hungria', 'HUF'], ['Turquia', 'TRY'], ['Egito', 'EGP'], ['Marrocos', 'MAD'], ['África do Sul', 'ZAR'],
+['Emirados Árabes', 'AED'], ['Israel', 'ILS'], ['Japão', 'JPY'], ['China', 'CNY'], ['Coreia do Sul', 'KRW'], ['Tailândia', 'THB'], ['Índia', 'INR'], ['Austrália', 'AUD'], ['Nova Zelândia', 'NZD']];
+const MOEDAS_COMUNS = ['BRL', 'USD', 'EUR', 'GBP', 'ARS', 'CLP', 'UYU', 'PEN', 'COP', 'MXN', 'CAD', 'CHF', 'JPY', 'CNY', 'AUD', 'NZD', 'ZAR', 'EGP', 'MAD', 'TRY', 'THB', 'AED', 'CZK', 'HUF', 'DKK', 'SEK', 'NOK', 'ISK', 'PLN', 'KRW', 'INR', 'ILS', 'PYG', 'BOB'];
+
+/* ---------------- estado ---------------- */
+const S = { token: null, email: null, mustChange: false, view: 'login', trips: [], insts: [], d: null, X: null, rates: {}, ratesInfo: null, tab: 'plan', progDate: null, execDate: null, modal: null, cfg: null, evOpen: {}, tp: null };
+/* fatores de cálculo (aba Configurações) */
+const CFG_PADRAO = { allPorReal: 7.8, antAereoInt: 120, antAereoDom: 90, antFerroInt: 90, antFerroDom: 50 };
+// viagens em planejamento/preparativos usam as Configurações atuais; em execução/concluídas, os fatores guardados quando entraram em execução
+function cfgEf() {
+  const base = Object.assign({}, CFG_PADRAO, S.cfg || {});
+  const t = S.d && S.d.trip;
+  if (t && (t.status === 'execucao' || t.status === 'concluida')) { const f = J(t.fatores, null); if (f) return Object.assign(base, f); }
+  return base;
+}
+function fotografarFatores(t) { t.fatores = JSON.stringify(Object.assign({}, CFG_PADRAO, S.cfg || {})); }
+let busy = 0;
+function setBusy(n) { busy = Math.max(0, busy + n); const b = $('#busy'); if (b) b.style.display = busy > 0 ? 'block' : 'none'; }
+function toast(msg, kind) { const t = $('#toast'); const d = document.createElement('div'); d.className = kind || ''; d.textContent = msg; t.appendChild(d); setTimeout(() => d.remove(), kind === 'err' ? 6000 : 3500); }
+function store() { try { if (S.token) localStorage.setItem('pm_tok', JSON.stringify({ t: S.token, e: S.email })); else localStorage.removeItem('pm_tok'); } catch (e) { } }
+
+const ehBloqueio = m => /OCUPADO|bloqueio|lock timeout|timed out waiting for lock/i.test(m || '');
+async function call(acao, p) {
+  // servidor ocupado gravando outras alterações: espera um pouco e tenta de novo, sem incomodar
+  for (let i = 0; ; i++) {
+    try { return await callUma(acao, p, i < 5); }
+    catch (e) {
+      const m = (e && e.message) || String(e);
+      if (i < 5 && ehBloqueio(m)) { await new Promise(r => setTimeout(r, 1200 * (i + 1))); continue; }
+      throw e;
+    }
+  }
+}
+function callUma(acao, p, vaiRepetir) {
+  setBusy(1);
+  return new Promise((res, rej) => {
+    // o Apps Script às vezes não responde (ex.: várias contas Google no navegador): não espera para sempre
+    let fim = false;
+    const lim = acao === 'upload' || acao === 'saveCover' ? 300000 : 45000;
+    const tm = setTimeout(() => { if (fim) return; fim = true; setBusy(-1); const e = new Error('O servidor não respondeu (' + acao + '). Verifique a internet ou se há mais de uma conta Google conectada.'); if (!S.boot) toast(e.message, 'err'); rej(e); }, lim);
+    google.script.run
+      .withSuccessHandler(r => { if (fim) return; fim = true; clearTimeout(tm); setBusy(-1); res(r); })
+      .withFailureHandler(e => {
+        if (fim) return; fim = true; clearTimeout(tm);
+        setBusy(-1);
+        const m = (e && e.message) || String(e);
+        if (m.indexOf('SESSAO_EXPIRADA') >= 0) { if (!S.boot && S.view !== 'login') { toast('Sessão expirada. Entre novamente.', 'err'); sair(true); } }
+        else if (ehBloqueio(m)) { if (!vaiRepetir) toast('O servidor está ocupado. Aguarde alguns segundos e repita a última alteração.', 'err'); }
+        else toast(m, 'err');
+        rej(e);
+      })
+      .api(S.token, acao, p || {});
+  });
+}
+
+/* ---------------- renderização ---------------- */
+let pendingRender = false, ptrDown = false;
+function render() {
+  pendingRender = false;
+  const ae = document.activeElement;
+  const k = ae && ae.dataset ? ae.dataset.k : null;
+  const sx = window.scrollX, sy = window.scrollY;
+  let html;
+  if (S.view === 'login') html = vLogin();
+  else if (S.view === 'home') html = vHome();
+  else if (S.view === 'config') html = vConfig();
+  else html = vTrip();
+  $('#app').innerHTML = html + vModal();
+  window.PM_BOOT && (PM_BOOT.ok = true);
+  if (k) { const el = document.querySelector(`[data-k="${CSS.escape(k)}"]`); if (el) el.focus({ preventScroll: true }); }
+  window.scrollTo(sx, sy);
+  aplicarFold();
+  posicionarRelogio();
+  if (S.view !== 'login') hydrateCovers();
+}
+// o relógio flutua sobre a tela (a tabela com rolagem lateral cortava o seletor)
+function posicionarRelogio() {
+  const pop = document.querySelector('.tpop'); if (!pop || !S.tp) return;
+  const bt = document.querySelector(`.tpb[data-key="${CSS.escape(S.tp.key)}"]`); if (!bt) return;
+  const r = bt.getBoundingClientRect(), w = pop.offsetWidth || 232, h = pop.offsetHeight || 200;
+  const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+  const top = r.bottom + 4 + h > window.innerHeight - 70 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+window.addEventListener('scroll', posicionarRelogio, true);
+window.addEventListener('resize', posicionarRelogio);
+// campo de data/hora em uso: o redesenho espera a pessoa sair do campo (senão o calendário fecha e a digitação se perde)
+function dataFocada() { const a = document.activeElement; return !!(a && a.tagName === 'INPUT' && /^(date|time|datetime-local)$/.test(a.type)); }
+function scheduleRender() { pendingRender = true; if (!ptrDown && !dataFocada()) setTimeout(() => { if (pendingRender && !ptrDown && !dataFocada()) render(); }, 0); }
+document.addEventListener('pointerdown', () => { ptrDown = true; }, true);
+document.addEventListener('pointerup', () => { ptrDown = false; setTimeout(() => { if (pendingRender && !dataFocada()) render(); }, 60); }, true);
+// no celular, rolar a tela gera "pointercancel" em vez de "pointerup": sem isto a tela parava de atualizar
+document.addEventListener('pointercancel', () => { ptrDown = false; setTimeout(() => { if (pendingRender && !dataFocada()) render(); }, 60); }, true);
+document.addEventListener('focusout', () => { setTimeout(() => { if (pendingRender && !ptrDown && !dataFocada()) render(); }, 0); }, true);
+
+/* ---------- cartões retráteis (o título fica sempre visível) ---------- */
+// padrão: todos os cartões começam retraídos; o app lembra só os que a pessoa abriu
+let ABERTOS = new Set();
+try { ABERTOS = new Set(J(localStorage.getItem('pm_abertos'), [])); } catch (e) { }
+function foldKey(txt) { return norm(txt).replace(/[0-9]+/g, '').replace(/[^a-z ()-]/g, '').replace(/\s+/g, ' ').trim(); }
+function aplicarFold() {
+  document.querySelectorAll('#app section.card > h3:first-child').forEach(h => {
+    const sec = h.parentElement, k = (S.view === 'config' ? 'cfg:' : '') + foldKey(h.textContent), f = !ABERTOS.has(k);
+    sec.classList.toggle('folded', f);
+    const b = document.createElement('button');
+    b.className = 'fold-b'; b.dataset.act = 'fold'; b.dataset.key = k; b.title = f ? 'Expandir' : 'Retrair'; b.setAttribute('aria-label', b.title);
+    b.innerHTML = ic(f ? 'down' : 'up'); h.appendChild(b);
+  });
+}
+
+/* campo ligado a um registro: data-t (tabela) / data-id / data-f (campo) */
+function F(t, row, f, o) {
+  o = o || {};
+  const k = `${t}|${row.id}|${f}`;
+  const v = row[f] == null ? '' : row[f];
+  let a = `data-t="${t}" data-id="${esc(row.id)}" data-f="${f}" data-k="${esc(k)}"`;
+  if (o.cls) a += ` class="${o.cls}"`;
+  if (has(o.ph)) a += ` placeholder="${esc(o.ph)}"`;
+  if (o.title) a += ` title="${esc(o.title)}"`;
+  if (o.list) a += ` list="${o.list}"`;
+  if (o.sel) return `<select ${a}>${o.blank != null ? `<option value="">${esc(o.blank)}</option>` : ''}${opts(o.sel, v)}</select>`;
+  const type = o.type || 'text';
+  const extra = type === 'number' ? ' step="any" inputmode="decimal"' : '';
+  return `<input type="${type}" ${a}${extra} value="${esc(v)}">`;
+}
+/* data + hora com calendário, relógio e digitação. sug = data sugerida (esmaecida) */
+const PEND = {}; // data ou hora digitada sem o par: não é gravada até completar
+function normHora(v) {
+  v = String(v || '').trim().replace(/[hH.]/g, ':'); if (!v) return '';
+  let m = v.match(/^(\d{1,2}):(\d{1,2})$/);
+  if (!m) { const d = v.replace(/\D/g, ''); if (d.length <= 2) m = [0, d, '0']; else if (d.length <= 4) m = [0, d.slice(0, d.length - 2), d.slice(-2)]; }
+  if (!m) return null;
+  const h = +m[1], mi = +m[2]; if (!(h >= 0 && h < 24 && mi >= 0 && mi < 60)) return null;
+  return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+}
+function DT(t, row, f, sug) {
+  const k = `${t}|${row.id}|${f}`, v = row[f] || '', P = PEND[k] || {};
+  const d = P.d != null ? P.d : v.slice(0, 10), h = P.t != null ? P.t : (v.length >= 16 ? v.slice(11, 16) : '');
+  const ghost = !d && sug;
+  return `<div class="dtw"><input type="date" class="${ghost ? 'ghost' : ''}" data-dt="${esc(k)}" data-part="d" data-k="${esc(k)}|d" value="${esc(d || sug || '')}" title="${ghost ? 'Data sugerida (defina o horário para confirmar)' : 'Data'}">
+    <span class="tpw"><input type="text" inputmode="numeric" class="hh" placeholder="hh:mm" maxlength="5" data-dt="${esc(k)}" data-part="t" data-k="${esc(k)}|t" value="${esc(h)}">
+    <button class="ic tpb" data-act="tp" data-key="${esc(k)}" title="Escolher horário" aria-label="Escolher horário">${ic('clock')}</button>${S.tp && S.tp.key === k ? tpPop() : ''}</span></div>`;
+}
+function tpPop() {
+  const h = S.tp.h;
+  const cel = (txt, act, val, on) => `<button class="${on ? 'on' : ''}" data-act="${act}" data-v="${val}">${txt}</button>`;
+  return `<div class="tpop" role="dialog" aria-label="Escolher horário"><div class="tpop-t">${h == null ? 'Hora' : `Minutos <small>(${h}h)</small>`}</div><div class="tpop-g">${h == null
+    ? Array.from({ length: 24 }, (x, i) => cel(String(i).padStart(2, '0'), 'tpH', i, false)).join('')
+    : Array.from({ length: 12 }, (x, i) => cel(':' + String(i * 5).padStart(2, '0'), 'tpM', i * 5, false)).join('')}</div></div>`;
+}
+/* grava data+hora quando os dois existem; data sugerida (cinza) vale quando a hora é definida */
+function gravarDT(k, dataV, horaV, mudouData) {
+  const [t, id, f] = k.split('|'); const row = findRow(t, id); if (!row) return;
+  const dIn = document.querySelector(`[data-k="${CSS.escape(k + '|d')}"]`);
+  const ghost = dIn && dIn.classList.contains('ghost') && !mudouData;
+  const d = dataV != null ? dataV : (dIn ? dIn.value : ''), h = horaV;
+  if (h === null) { toast('Horário inválido. Use hh:mm (ex.: 08:10).', 'err'); return; }
+  if (d && h) { row[f] = d + 'T' + h; delete PEND[k]; persist(t, row); }
+  else if (!d && !h) { delete PEND[k]; if (row[f]) { row[f] = ''; persist(t, row); } }
+  else PEND[k] = { d: ghost ? '' : d, t: h };
+  scheduleRender();
+}
+const del = (t, id) => `<button class="ic" title="Excluir" data-act="del" data-t="${t}" data-id="${esc(id)}" aria-label="Excluir">${ic('trash')}</button>`;
+function travOpts() { return (S.d ? S.d.Viajantes : []).map(v => [v.id, v.nome || '(sem nome)']); }
+function rowsOf(t) { if (t === 'Instituicoes') return S.insts; return S.d[t]; }
+function findRow(t, id) { if (t === 'Viagens') return S.d.trip; return (rowsOf(t) || []).find(r => r.id === id); }
+
+/* Fila de gravação por registro: as chamadas ao servidor rodam em paralelo e podem chegar fora de ordem.
+   Sem a fila, criar um item e editá-lo logo em seguida podia gravar a linha duas vezes (duplicando custos)
+   ou gravar um valor antigo por cima do novo. Aqui cada registro grava um de cada vez, sempre com o estado
+   mais recente, e gravações repetidas que ainda não começaram são agrupadas numa só. */
+const FILA = {}, AGUARDA = {}, REMOVIDOS = new Set();
+function enfileirar(k, fn) {
+  const p = (FILA[k] || Promise.resolve()).then(fn).catch(() => { });
+  FILA[k] = p; p.then(() => { if (FILA[k] === p) delete FILA[k]; });
+  return p;
+}
+function persist(t, row) {
+  const k = t + '|' + row.id;
+  if (AGUARDA[k]) return FILA[k];
+  AGUARDA[k] = true;
+  return enfileirar(k, () => {
+    AGUARDA[k] = false;
+    if (REMOVIDOS.has(k)) return;
+    const clean = {}; Object.keys(row).forEach(c => { if (c[0] !== '_') clean[c] = row[c]; });
+    return t === 'Viagens' ? call('saveTrip', { row: clean }) : call('save', { table: t, row: clean });
+  });
+}
+function removerRegistro(t, id) {
+  const k = t + '|' + id; REMOVIDOS.add(k);
+  return enfileirar(k, () => call('remove', { table: t, id }));
+}
+function aguardarGravacoes() { return Promise.all(Object.values(FILA)); }
+window.addEventListener('beforeunload', e => { if (busy > 0 || Object.keys(FILA).length) { e.preventDefault(); e.returnValue = ''; } });
+
+function newRow(t, vals, noRender) {
+  const r = {}; (S.d.schema[t] || []).forEach(c => r[c] = '');
+  r.id = uid(); r.viagemId = S.d.trip.id;
+  Object.assign(r, vals || {});
+  S.d[t].push(r); persist(t, r);
+  if (!noRender) render();
+  return r;
+}
+/* cotação do dia gravada no registro; cur = moeda efetiva do valor */
+function cotDe(cur) {
+  cur = cur || 'BRL'; const r = rate(cur);
+  return { cotBRL: cur === 'BRL' ? '1' : (r ? String(r.brl) : ''), cotUSD: cur === 'USD' ? '1' : (r ? String(r.usd) : '') };
+}
+function setCot(row, cur) { Object.assign(row, cotDe(cur || row.moedaReal || row.moeda || 'BRL')); }
+/* moeda efetiva do gasto real de um evento: a escolhida, ou a do planejado (moeda da cidade) */
+function moedaEvento(e) { if (e.moedaReal) return e.moedaReal; try { return (S.X || C()).evPlan(e).cur; } catch (x) { return 'BRL'; } }
+
+/* ganchos executados quando um campo muda */
+const HOOK = {
+  Viagens(row, f, old) {
+    if (f === 'status' && row.status === 'concluida' && old !== 'concluida') { row.status = old; setTimeout(() => ACT.concluir(), 50); return 'skip'; }
+    // ao entrar em execução, os fatores das Configurações ficam guardados na viagem
+    if (f === 'status' && row.status === 'execucao' && old !== 'execucao') fotografarFatores(row);
+  },
+  Cidades(row, f, old) {
+    if (f === 'pais') { const p = PAISES.find(x => norm(x[0]) === norm(row.pais)); if (p) { if (row.hospMoeda === row.moeda) row.hospMoeda = ''; row.moeda = p[1]; } }
+    if (f === 'moeda') { row.moeda = row.moeda.toUpperCase().trim(); if (row.hospMoeda === old) row.hospMoeda = ''; }
+    if (f === 'hospMoeda') row.hospMoeda = row.hospMoeda.toUpperCase().trim();
+  },
+  Trechos(row, f) { if (f === 'moeda') row.moeda = row.moeda.toUpperCase().trim(); },
+  Eventos(row, f) {
+    if (['inicio', 'fim', 'duracao'].includes(f)) {
+      const i = toMin(row.inicio), fi = toMin(row.fim), du = toMin(row.duracao);
+      if (f === 'duracao' && has(row.duracao) && du == null && /^\d+$/.test(row.duracao.trim())) { row.duracao = fromMin(+row.duracao); return HOOK.Eventos(row, f); }
+      if (f === 'inicio' || f === 'fim') {
+        if (i != null && fi != null) row.duracao = fromMin(fi - i);
+        else if (i != null && du != null) row.fim = fromMin(i + du);
+        else if (fi != null && du != null) row.inicio = fromMin(fi - du);
+      } else {
+        if (i != null && du != null) row.fim = fromMin(i + du);
+        else if (fi != null && du != null) row.inicio = fromMin(fi - du);
+      }
+    }
+    if (['valorReal', 'moedaReal', 'moedaPlan', 'data'].includes(f) && has(row.valorReal)) setCot(row, moedaEvento(row));
+    // valor real alterado à mão: deixa de ser "confirmado sem acréscimo"
+    if (['valorReal', 'moedaReal', 'valorPlan', 'modoPlan', 'moedaPlan'].includes(f) && row.confirmado === '1') row.confirmado = '';
+    if (['inicio', 'fim', 'duracao', 'data'].includes(f) && conflicts(row.data).has(row.id))
+      return `⚠️ Conflito de horário em ${fmtD(row.data)}: "${row.titulo || 'evento'}" sobrepõe outro evento.`;
+    if (f === 'data') return `Evento movido para ${fmtD(row.data)}.`;
+  },
+  Gastos(row, f) { if (['valor', 'moeda'].includes(f)) setCot(row); },
+  Compras(row, f) { if (f === 'moeda' || (f === 'valor' && !has(row.cotBRL))) { const r = rate(row.moeda); row.cotBRL = r ? r.brl.toFixed(4) : ''; } },
+  Instituicoes(row, f, old) {
+    if (f === 'nome' && S.d) { const l = J(S.d.trip.instituicoes, []); const i = l.indexOf(old); if (i >= 0) { l[i] = row.nome; S.d.trip.instituicoes = JSON.stringify(l); persist('Viagens', S.d.trip); } }
+  }
+};
+
+function onField(el) {
+  const t = el.dataset.t, id = el.dataset.id, f = el.dataset.f;
+  const row = findRow(t, id); if (!row) return;
+  const old = row[f];
+  row[f] = el.value;
+  const msg = HOOK[t] ? HOOK[t](row, f, old) : null;
+  if (msg === 'skip') { render(); return; }
+  persist(t, row);
+  scheduleRender();
+  if (msg) toast(msg, msg.startsWith('⚠️') ? 'warn' : '');
+}
+
+/* ---------------- conflitos de horário ---------------- */
+function conflicts(date) {
+  const ev = (S.d ? S.d.Eventos : []).filter(e => e.data === date && toMin(e.inicio) != null && toMin(e.fim) != null)
+    .map(e => { const a = toMin(e.inicio); let b = toMin(e.fim); if (b <= a) b += 1440; return { id: e.id, a, b }; });
+  const bad = new Set();
+  for (let i = 0; i < ev.length; i++) for (let j = i + 1; j < ev.length; j++)
+    if (ev[i].a < ev[j].b && ev[j].a < ev[i].b) { bad.add(ev[i].id); bad.add(ev[j].id); }
+  return bad;
+}
+
+/* =====================================================================
+   CÁLCULOS
+   ===================================================================== */
+function C() {
+  const d = S.d, trip = d.trip, pag = J(trip.pagadores, {});
+  const trav = d.Viajantes;
+  const age = v => has(v.idade) ? num(v.idade) : 99;
+  const T = trav.map(v => v.id), P = trav.filter(v => age(v) >= 2).map(v => v.id), A = trav.filter(v => age(v) >= 18).map(v => v.id);
+  const tname = id => { const v = trav.find(x => x.id === id); return v ? (v.nome || '(sem nome)') : '—'; };
+  const famOf = id => { const v = trav.find(x => x.id === id); return v ? (v.familia || v.nome || '(sem família)') : '(grupo)'; };
+
+  /* cronologia */
+  const cities = [...d.Cidades].sort(byOrd), trechos = [...d.Trechos].sort(byOrd);
+  let prev = trip.dataInicio || today();
+  const cs = cities.map(c => {
+    const arr = trechos.filter(t => t.paraCidadeId === c.id && t.chegada).map(t => t.chegada).sort();
+    const last = arr[arr.length - 1];
+    const checkin = last ? last.slice(0, 10) : prev;
+    const n = Math.max(0, Math.round(num(c.noites)));
+    const checkout = addD(checkin, n); prev = checkout;
+    return Object.assign({}, c, { checkin, checkout, n, arr: last || '', moeda: c.moeda || 'BRL' });
+  });
+  cs.forEach((c, i) => { const nx = i < cs.length - 1 ? cs[i + 1].id : 'RETORNO'; c.dep = trechos.filter(t => t.paraCidadeId === nx && t.partida).map(t => t.partida).sort()[0] || ''; });
+  const parts = trechos.filter(t => t.partida).map(t => t.partida).sort();
+  const ret = trechos.filter(t => t.paraCidadeId === 'RETORNO' && t.chegada).map(t => t.chegada).sort();
+  const startDT = parts[0] || ((cs[0] ? cs[0].checkin : (trip.dataInicio || today())) + 'T14:00');
+  let endDT = ret[ret.length - 1] || ((cs.length ? cs[cs.length - 1].checkout : startDT.slice(0, 10)) + 'T12:00');
+  if (endDT < startDT) endDT = startDT;
+  const days = []; for (let x = startDT.slice(0, 10); x <= endDT.slice(0, 10) && days.length < 400; x = addD(x, 1)) days.push(x);
+  const cityOf = date => { if (!cs.length) return null; for (const c of cs) if (date >= c.checkin && date < c.checkout) return c; return date < cs[0].checkin ? cs[0] : cs[cs.length - 1]; };
+  const totalH = (new Date(endDT + ':00Z') - new Date(startDT + ':00Z')) / 36e5;
+  const paraNome = t => t.paraCidadeId === 'RETORNO' ? (trip.origem || 'Origem') : ((cs.find(c => c.id === t.paraCidadeId) || {}).nome || '?');
+
+  /* sugestões dos trechos: "De" = origem (1º trecho) ou o "Para" do trecho anterior;
+     partida = chegada do trecho anterior + diárias da cidade onde ele chegou */
+  const deSug = {}, partSug = {};
+  trechos.forEach((t, i) => {
+    const ant = trechos[i - 1];
+    deSug[t.id] = i === 0 ? (trip.origem || '') : (ant.paraCidadeId ? paraNome(ant) : '');
+    if (ant && ant.chegada && ant.paraCidadeId && ant.paraCidadeId !== 'RETORNO') {
+      const c = cs.find(x => x.id === ant.paraCidadeId);
+      if (c) partSug[t.id] = addD(ant.chegada.slice(0, 10), c.n);
+    }
+  });
+  const deEf = t => t.de || deSug[t.id] || '';
+  /* âmbito (doméstico/internacional): países de origem e destino; a origem da viagem é considerada no Brasil */
+  const paisDe = nome => { const n = norm(nome); if (!n) return ''; const c = cs.find(x => norm(x.nome) === n); if (c) return c.pais || ''; return n === norm(trip.origem) ? 'Brasil' : ''; };
+  const ambAuto = t => { const a = paisDe(deEf(t)); const b = t.paraCidadeId === 'RETORNO' ? 'Brasil' : ((cs.find(c => c.id === t.paraCidadeId) || {}).pais || ''); return a && b && norm(a) === norm(b) ? 'dom' : 'int'; };
+  const ambito = t => (t.ambito === 'dom' || t.ambito === 'int') ? t.ambito : ambAuto(t);
+  const fat = cfgEf();
+  const antMin = t => t.modal === 'Aéreo' ? num(ambito(t) === 'dom' ? fat.antAereoDom : fat.antAereoInt) : t.modal === 'Ferroviário' ? num(ambito(t) === 'dom' ? fat.antFerroDom : fat.antFerroInt) : 0;
+  // sugestão de chegada ao ponto de embarque (aparece esmaecida na Programação)
+  const embarques = trechos.filter(t => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t.partida || '') && antMin(t) > 0).map(t => {
+    const ant = antMin(t), d = new Date(t.partida.slice(0, 16) + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() - ant);
+    const iso = d.toISOString().slice(0, 16);
+    return { id: 'emb-' + t.id, data: iso.slice(0, 10), inicio: iso.slice(11, 16), fim: t.partida.slice(11, 16), dataPartida: t.partida.slice(0, 10), ant,
+      local: t.modal === 'Aéreo' ? 'ao aeroporto' : 'à estação', amb: ambito(t), modal: t.modal, rota: `${deEf(t) || '?'} → ${paraNome(t)}` };
+  });
+
+  /* itens de custo do planejamento inicial */
+  const items = [];
+  const push = (cat, desc, v, moeda, rateio, pagador, ref) => {
+    const grp = rateio === 'adultos' ? A : rateio === 'todos' ? T : P;
+    const totalOrig = rateio === 'pp' ? v * P.length : v;
+    const brl = toBRL(totalOrig, moeda);
+    const m = {}; const pg = pagador && T.includes(pagador) ? pagador : '';
+    if (pg) m[pg] = brl; else if (grp.length) grp.forEach(id => m[id] = brl / grp.length);
+    items.push({ cat, desc, moeda, totalOrig, brl, m, ref, pagador: pg, semCot: moeda !== 'BRL' && !rate(moeda) });
+  };
+  trechos.forEach(t => { if (num(t.valor)) push('Transporte', `${deEf(t) || '?'} → ${paraNome(t)} (${t.modal || '-'})`, num(t.valor), t.moeda || 'BRL', t.rateio || 'pp', t.pagador || pag.Transporte, t.id); });
+  let ALL = 0; const allCities = [];
+  cs.forEach(c => {
+    const mult = c.hospModo === 'diaria' ? c.n : 1;
+    if (c.hospPagto === 'ALL') { const p = num(c.hospPontos) * mult; ALL += p; if (p) allCities.push([c.nome, p]); }
+    else if (num(c.hospValor)) push('Hospedagem', `${c.hospTipo || 'Hospedagem'} – ${c.nome}`, num(c.hospValor) * mult, c.hospMoeda || c.moeda, c.hospRateio || 'pagantes', c.hospPagador || pag.Hospedagem, c.id);
+    if (num(c.alimDia)) push('Alimentação', `Alimentação – ${c.nome} (${c.n} dias)`, num(c.alimDia) * c.n, c.moeda, 'pp', pag['Alimentação'], c.id);
+    if (num(c.turDia)) push('Turismo', `Turismo – ${c.nome} (${c.n} dias)`, num(c.turDia) * c.n, c.moeda, 'pp', pag.Turismo, c.id);
+    if (num(c.mobDia)) push('Transporte', `Mobilidade – ${c.nome} (${c.n} dias)`, num(c.mobDia) * c.n, c.moeda, 'pp', pag.Transporte, c.id);
+  });
+  const allBRL = num(fat.allPorReal) ? ALL / num(fat.allPorReal) : 0;
+  const catBRL = {}, catCur = {}; CATS.forEach(k => { catBRL[k] = 0; catCur[k] = {}; });
+  items.forEach(i => { catBRL[i.cat] += i.brl; catCur[i.cat][i.moeda] = (catCur[i.cat][i.moeda] || 0) + i.totalOrig; });
+  const totalBRL = sum(CATS, k => catBRL[k]);
+  const perT = {}; T.forEach(id => perT[id] = { total: 0 });
+  items.forEach(i => Object.keys(i.m).forEach(id => { perT[id][i.cat] = (perT[id][i.cat] || 0) + i.m[id]; perT[id].total += i.m[id]; }));
+  const fams = {};
+  trav.forEach(v => { const f = famOf(v.id); fams[f] = fams[f] || { total: 0, membros: [] }; fams[f].membros.push(v.nome); fams[f].total += perT[v.id].total; CATS.forEach(k => fams[f][k] = (fams[f][k] || 0) + (perT[v.id][k] || 0)); });
+
+  /* moedas e modalidades */
+  const insts = J(trip.instituicoes, []);
+  const mods = ['Espécie', ...insts];
+  const pagtos = ['Cred', 'Pix', ...mods];
+  const moedas = [...new Set(['BRL', 'USD', ...cs.map(c => c.moeda), ...cs.map(c => c.hospMoeda).filter(Boolean), ...trechos.map(t => t.moeda).filter(Boolean)])];
+  const levarMoedas = [...new Set([...cs.map(c => c.moeda), ...items.filter(i => i.cat !== 'Hospedagem').map(i => i.moeda), ...d.Levar.filter(l => num(l.valor)).map(l => l.moeda), ...d.Compras.map(c => c.moeda)].filter(m => m && m !== 'BRL'))];
+
+  /* eventos: planejado (com valor esmaecido = média por pessoa da categoria) */
+  const ev = d.Eventos;
+  const evPH = e => { const c = cityOf(e.data); if (!c) return 0; return e.categoria === 'Alimentação' ? num(c.alimDia) : e.categoria === 'Turismo' ? num(c.turDia) : e.categoria === 'Transporte' ? num(c.mobDia) : 0; };
+  const pago = e => e.pagoAntes === '1';
+  const evPlan = e => {
+    const c = cityOf(e.data); const cc = c ? c.moeda : 'BRL';
+    if (has(e.valorPlan)) { const v = num(e.valorPlan); return { cur: e.moedaPlan || cc, tot: e.modoPlan === 'total' ? v : v * P.length, ph: false }; }
+    const pp = evPH(e); return { cur: cc, tot: pp * P.length, ph: true, pp };
+  };
+  // planejado de um dia: valores informados + (uma vez por categoria/dia) a média planejada quando o evento não tem valor
+  const dayPlan = (date, soPendentes) => {
+    const out = []; const phCats = new Set();
+    ev.filter(e => e.data === date).forEach(e => {
+      if (pago(e)) return; // já pago antes da viagem: não é dinheiro a gastar no dia
+      if (soPendentes && has(e.valorReal)) return;
+      const p = evPlan(e);
+      if (!p.ph) out.push({ cat: e.categoria, cur: p.cur, tot: p.tot });
+      else if (!phCats.has(e.categoria) && p.tot) { phCats.add(e.categoria); out.push({ cat: e.categoria, cur: p.cur, tot: p.tot }); }
+    });
+    return out;
+  };
+
+  /* gastos realizados (eventos + gastos avulsos) */
+  const actuals = [];
+  ev.forEach(e => {
+    if (pago(e)) {
+      // evento pago antes da viagem: o valor planejado conta como gasto antecipado;
+      // na execução, só a diferença (acréscimo ou desconto) entra como gasto do dia
+      const p = evPlan(e);
+      actuals.push({ fase: 'pre', ev: true, evId: e.id, data: e.data, cat: e.categoria, cur: p.cur, tot: p.tot, pagto: e.pagtoPlan, viajanteId: e.viajanteId, cotBRL: 0, cotUSD: 0, desc: e.titulo });
+      if (has(e.valorReal)) {
+        const cr = e.moedaReal || p.cur, cotOk = !(cr !== 'BRL' && !e.moedaReal && num(e.cotBRL) === 1);
+        const base = { fase: 'exec', data: e.data, cat: e.categoria, pagto: e.pagtoReal || e.pagtoPlan, viajanteId: e.viajanteId, desc: (e.titulo || 'evento') + ' (diferença no local)' };
+        if (cr === p.cur) { const d = num(e.valorReal) - p.tot; if (Math.abs(d) > 0.004) actuals.push(Object.assign({}, base, { cur: cr, tot: d, cotBRL: cotOk ? num(e.cotBRL) : 0, cotUSD: cotOk ? num(e.cotUSD) : 0 })); }
+        else { actuals.push(Object.assign({}, base, { cur: cr, tot: num(e.valorReal), cotBRL: num(e.cotBRL), cotUSD: num(e.cotUSD) })); actuals.push(Object.assign({}, base, { cur: p.cur, tot: -p.tot, cotBRL: 0, cotUSD: 0 })); }
+      }
+      return;
+    }
+    if (!has(e.valorReal)) return; const p = evPlan(e); const cur = e.moedaReal || p.cur;
+    // registros antigos gravavam cotação de R$ (1) quando a moeda ficava em branco: descarta essa cotação inválida
+    const cotOk = !(cur !== 'BRL' && !e.moedaReal && num(e.cotBRL) === 1);
+    actuals.push({ fase: 'exec', data: e.data, cat: e.categoria, cur, tot: num(e.valorReal), pagto: e.pagtoReal || e.pagtoPlan, viajanteId: e.viajanteId, cotBRL: cotOk ? num(e.cotBRL) : 0, cotUSD: cotOk ? num(e.cotUSD) : 0, desc: e.titulo });
+  });
+  d.Gastos.forEach(g => actuals.push({ fase: g.fase || 'exec', data: g.data, cat: g.categoria, cur: g.moeda || 'BRL', tot: num(g.valor), pagto: g.pagto, viajanteId: g.viajanteId, cotBRL: num(g.cotBRL), cotUSD: num(g.cotUSD), desc: g.descricao }));
+  const aBRL = a => a.cur === 'BRL' ? a.tot : (a.cotBRL ? a.tot * a.cotBRL : toBRL(a.tot, a.cur));
+  const aUSD = a => a.cur === 'USD' ? a.tot : (a.cotUSD ? a.tot * a.cotUSD : toUSD(a.tot, a.cur));
+
+  return { trip, trav, T, P, A, tname, famOf, cs, trechos, days, cityOf, startDT, endDT, totalH, paraNome, items, ALL, allCities, catBRL, catCur, totalBRL, perT, fams, insts, mods, pagtos, moedas, levarMoedas, evPH, evPlan, dayPlan, actuals, aBRL, aUSD, pag,
+    deSug, partSug, deEf, ambAuto, ambito, antMin, embarques, pago, fat, allBRL };
+}
+
+/* sugestão de média diária por pessoa com base no histórico (gastos reais) */
+function sugest(c, cat) {
+  if (!c.moeda) return null;
+  const H = S.d.historico.filter(h => h.categoria === cat && h.viagemId !== S.d.trip.id);
+  const den = L => sum(L, h => num(h.dias) * num(h.pessoas));
+  const byP = c.pais ? H.filter(h => norm(h.pais) === norm(c.pais)) : [];
+  if (byP.length && den(byP) > 0) {
+    const same = byP.every(h => h.moeda === c.moeda);
+    const v = same ? sum(byP, h => num(h.totalLocal)) / den(byP) : fromUSD(sum(byP, h => num(h.totalUSD)) / den(byP), c.moeda);
+    return { v, fonte: `média real em ${c.pais}` };
+  }
+  const byM = H.filter(h => h.moeda === c.moeda);
+  if (byM.length && den(byM) > 0) return { v: fromUSD(sum(byM, h => num(h.totalUSD)) / den(byM), c.moeda), fonte: `média geral em ${c.moeda} (via US$)` };
+  return null;
+}
+
+/* =====================================================================
+   TELAS – identidade visual v0.4
+   ===================================================================== */
+const ICONS = {
+  luggage: '<rect x="5" y="7" width="14" height="14" rx="3"/><path d="M9 7V4h6v3M9 11v6m6-6v6M8 21v1m8-1v1"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-2-12a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/>',
+  wallet: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6M16 13h.01"/>',
+  calculator: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M9 11h.01M15 11h.01M9 15h.01M15 15h.01M9 18h.01M15 18h.01"/>',
+  checklist: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 10l2 2 4-4m-6 8h8"/>',
+  plane: '<path d="M17 21l-1-8 5-5c2-2 0-4-2-2l-5 5-8-1-2 2 6 3-3 3-3-1-2 2 4 2 2 3 2-2-1-3 3-3 3 7z" transform="translate(0 -2)"/>',
+  chart: '<path d="M3 3v18h18M7 16v-4m5 4V7m5 9v-7"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 5-5 4 4 4-5 5 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  back: '<path d="M20 12H4m6-6-6 6 6 6"/>',
+  bed: '<path d="M3 18v3m18-3v3M3 18V7m0 9h18v-4a2 2 0 0 0-2-2h-8v6M3 10h6v6"/>',
+  food: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v19M20 3c-4 3-4 8 0 9v10"/>',
+  ticket: '<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2"/>',
+  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+  settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#fff"/><circle cx="16" cy="12" r="2" fill="#fff"/><circle cx="10" cy="17" r="2" fill="#fff"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/>',
+  clip: '<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>',
+  file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
+  coin: '<circle cx="9" cy="9" r="6"/><path d="M15.5 9.5A6 6 0 1 1 9.5 15.5M9 6.5v5M7.5 8h2.5"/>',
+  bank: '<path d="M3 10 12 4l9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 21h18"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6.5"/>',
+  bag: '<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  trend: '<path d="m3 17 6-6 4 4 8-8M15 7h6v6"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3m8-3v3M8 14.5h.01M16 14.5h.01"/>'
+};
+function ic(n, color) { return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="${color || 'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.pin}</svg>`; }
+const STEPS = [['plan', 'Planejamento', 'calculator'], ['prep', 'Preparativos', 'checklist'], ['exec', 'Execução', 'plane'], ['rel', 'Relatório', 'chart']];
+const ST_ORD = ['planejamento', 'preparativos', 'execucao', 'concluida'];
+
+function topbar() {
+  return `<header class="top"><div class="brand" data-act="home" title="Minhas viagens"><span class="logo">${ic('luggage')}</span><div>Puxa Malinha<small>O mundo começa no planejamento.</small></div></div>
+  <span class="sp"></span><span class="user">${esc(S.email || '')}</span>
+  <button class="iconbtn" data-act="settings" title="Perfil e configurações" aria-label="Perfil">${ic('user')}</button>
+  <button class="iconbtn" data-act="logout" title="Sair" aria-label="Sair">${ic('logout')}</button></header>`;
+}
+function bottomNav(on) {
+  return `<nav class="bottom" aria-label="Menu principal">${[['home', 'Viagens', 'luggage'], ['navFin', 'Finanças', 'wallet'], ['navArq', 'Arquivos', 'folder'], ['config', 'Configurações', 'settings'], ['settings', 'Perfil', 'user']]
+    .map(([a, n, i]) => `<button class="${n === on ? 'on' : ''}" data-act="${a}">${ic(i)}<span>${n}</span></button>`).join('')}</nav>`;
+}
+
+/* ---------- fotografia de capa (salva no Drive da viagem) ---------- */
+const COVERS = {}, COVER_PEND = new Set();
+function photo(t, editavel) {
+  const k = String(t.capa || ''), src = COVERS[t.id + '|' + k] || (/^https:[/]{2}/i.test(k) ? k : '');
+  const carregando = k.startsWith('drive:') && !src;
+  return `<div class="photo ${src ? '' : 'empty'}" data-cover="${esc(t.id)}"><div class="placeholder">${ic('image')}<span>${carregando ? 'Carregando fotografia…' : 'Adicione uma fotografia do destino'}</span></div>
+   ${src ? `<img src="${esc(src)}" alt="Capa de ${esc(t.nome)}" referrerpolicy="no-referrer">` : ''}
+   ${editavel ? `<button class="photo-action" data-act="cover" data-id="${esc(t.id)}">${ic('image')} ${src ? 'Alterar capa' : 'Adicionar capa'}</button>` : ''}</div>`;
+}
+function hydrateCovers() {
+  const trips = S.view === 'trip' && S.d ? [S.d.trip] : S.trips;
+  trips.forEach(t => {
+    const k = String(t.capa || ''), key = t.id + '|' + k;
+    if (!k.startsWith('drive:') || COVERS[key] || COVER_PEND.has(key)) return;
+    COVER_PEND.add(key);
+    new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).api(S.token, 'cover', { viagemId: t.id }))
+      .then(src => { if (src) { COVERS[key] = src; scheduleRender(); } }).catch(() => { }).finally(() => COVER_PEND.delete(key));
+  });
+}
+function escolherCapa(id) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 25 * 1024 * 1024) return toast('Escolha uma imagem de até 25 MB.', 'err');
+    const url = URL.createObjectURL(f); let data;
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const sc = Math.min(1, 1600 / img.width, 1000 / img.height), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      data = c.toDataURL('image/jpeg', .8); if (data.length > 1400000) data = c.toDataURL('image/jpeg', .55);
+    } catch (e) { return toast('Não consegui ler essa imagem.', 'err'); } finally { URL.revokeObjectURL(url); }
+    try {
+      const r = await call('saveCover', { viagemId: id, mime: 'image/jpeg', base64: data.split(',')[1] });
+      COVERS[id + '|' + r.capa] = data;
+      if (S.d && S.d.trip.id === id) S.d.trip.capa = r.capa;
+      const t = S.trips.find(x => x.id === id); if (t) t.capa = r.capa;
+      toast('Fotografia salva no Google Drive.'); render();
+    } catch (e) { }
+  };
+  inp.click();
+}
+
+/* ---------- resumo gravado na viagem para os cartões da tela inicial ---------- */
+function resumoCard(X) {
+  const temRoteiro = X.cs.length > 0 || X.trechos.some(t => t.partida);
+  const real = sum(X.actuals.filter(a => CATS.includes(a.cat)), a => X.aBRL(a));
+  const tests = [X.trav.length > 0, X.cs.length > 0, X.trechos.length > 0,
+    X.cs.length > 0 && X.cs.every(c => num(c.hospValor) || num(c.hospPontos)),
+    X.cs.length > 0 && X.cs.every(c => num(c.alimDia)), X.cs.length > 0 && X.cs.every(c => num(c.turDia))];
+  return {
+    plan: Math.round(X.totalBRL * 100) / 100, real: Math.round(real * 100) / 100, semCot: X.items.some(i => i.semCot),
+    inicio: temRoteiro ? X.startDT.slice(0, 10) : (X.trip.dataInicio || ''), fim: temRoteiro ? X.endDT.slice(0, 10) : '',
+    dias: temRoteiro ? X.days.length : 0, prog: Math.round(tests.filter(Boolean).length / tests.length * 100)
+  };
+}
+let resumoTimer = null, resumoTrip = null;
+function syncResumo(X) {
+  const r = JSON.stringify(resumoCard(X)), t = S.d.trip;
+  if (t.resumo === r) return;
+  t.resumo = r;
+  const h = S.trips.find(x => x.id === t.id); if (h) h.resumo = r;
+  clearTimeout(resumoTimer); resumoTrip = t; resumoTimer = setTimeout(gravarResumo, 4000);
+}
+function gravarResumo() { clearTimeout(resumoTimer); resumoTimer = null; if (resumoTrip) { persist('Viagens', resumoTrip); resumoTrip = null; } }
+function stageStrip(status, clicavel) {
+  const idx = ST_ORD.indexOf(status);
+  return `<div class="stage-strip">${STEPS.map(([k, n, i], j) => {
+    const feito = idx === 3 || j < idx;
+    const cls = clicavel ? (S.tab === k ? 'active' : feito ? 'done' : '') : (feito ? 'done' : j === idx ? 'active' : '');
+    return clicavel ? `<button class="stage ${cls}" data-act="tab" data-tab="${k}">${ic(i)}<span>${n}</span></button>` : `<div class="stage ${cls}">${ic(i)}<span>${n}</span></div>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- login ---------- */
+function vLogin() {
+  return `<div class="login"><div class="card"><div class="logo">${ic('luggage')}</div><h1>Puxa Malinha</h1><p class="mut">O mundo começa no planejamento.</p>
+  <label>Seu Gmail<input id="lg-email" type="email" autocomplete="username" placeholder="voce@gmail.com"></label>
+  <label>Senha<input id="lg-pw" type="password" autocomplete="current-password"></label>
+  <label class="chk lembrar"><input type="checkbox" id="lg-lembrar"> Manter conectado por 50 dias</label>
+  <button class="btn pri full" data-act="login">Entrar ${ic('arrow')}</button>
+  <p class="hint">Primeiro acesso: use a senha padrão <b>123456</b>. Depois troque-a em Perfil.</p></div></div>`;
+}
+
+/* ---------- início ---------- */
+function vHome() {
+  const ts = S.trips, f = S.homeFilter || 'todas';
+  const shown = ts.filter(t => f === 'todas' || t.status === f);
+  const card = t => {
+    const r = J(t.resumo, {}), ini = r.inicio || t.dataInicio;
+    const plan = r.plan ? `<div class="stat">${money(r.plan)}</div>` : '<div class="stat tbd">A definir</div>';
+    const prog = num(r.prog);
+    return `<article class="trip">${photo(t)}<div class="pad"><h2>${esc(t.nome)}</h2><p class="mut">${esc(t.cidadesNomes || 'Destinos a definir')}</p>
+     <div class="meta"><span>${ic('calendar')}${ini ? fmtD(ini) : 'A definir'}${r.fim ? ' a ' + fmtD(r.fim) : ''}</span><span>${ic('users')}${num(t.nViajantes)} viajantes</span><span>${r.dias ? r.dias + ' dias · ' : ''}${num(t.nFamilias)} famílias</span></div>
+     <div class="money-grid"><div><small>Orçamento previsto</small>${plan}</div><div><small>Despesas registradas</small><div class="stat good">${money(num(r.real))}</div></div></div>
+     <div class="progress-label"><span class="status-text">${STATUS[t.status] || esc(t.status)}</span><span>${prog}% dos itens básicos</span></div><div class="bar"><i style="width:${prog}%"></i></div>
+     ${stageStrip(t.status)}<button class="btn pri full" data-act="open" data-id="${esc(t.id)}">Abrir viagem ${ic('arrow')}</button></div></article>`;
+  };
+  return topbar() + `<main class="wrap"><section class="hero"><div class="pad"><div class="eyebrow">Minha central de viagens</div><h1 style="margin-top:8px">Próximas aventuras</h1>
+   <div class="dashboard-stats">${[['planejamento', 'Planejando'], ['preparativos', 'Preparativos'], ['execucao', 'Viajando'], ['concluida', 'Concluídas']]
+     .map(([s, n]) => `<div><div class="stat">${ts.filter(t => t.status === s).length}</div><small>${n}</small></div>`).join('')}</div></div></section>
+   <div class="sectionhead"><h2>Minhas viagens</h2><button class="btn pri" data-act="newTripForm">${ic('plus')} Nova viagem</button></div>
+   ${ts.length ? `<div class="row" style="margin-bottom:15px"><select id="home-filter" aria-label="Filtrar viagens" style="max-width:230px">${opts([['todas', 'Todas as viagens'], ...Object.entries(STATUS)], f)}</select></div>` : ''}
+   <div class="trip-grid">${shown.map(card).join('')}</div>
+   ${!shown.length ? `<div class="empty-card">${ic('luggage')}<h2>${ts.length ? 'Nenhuma viagem neste filtro' : 'Qual será sua próxima aventura?'}</h2><p>Organize roteiro, orçamento, moedas e documentos em um único lugar.</p><button class="btn pri" data-act="newTripForm">Planejar nova viagem</button></div>` : ''}
+  </main>` + bottomNav('Viagens');
+}
+
+/* ---------- janelas ---------- */
+function vModal() {
+  if (S.modal === 'newTrip') return `<div class="ov"><div class="card modal"><div class="eyebrow mut">Nova viagem</div><h2>Vamos planejar sua próxima aventura?</h2>
+    <p class="mut small">Comece pelo essencial. Roteiro, viajantes e custos vêm depois.</p>
+    <label>Nome da viagem<input id="nv-nome" placeholder="Ex.: Europa 2027"></label>
+    <label>Cidade de origem<input id="nv-origem" placeholder="Ex.: Rio de Janeiro"></label>
+    <label>Data prevista de início<input type="date" id="nv-data"></label>
+    <p class="hint">A pasta da viagem é criada no Drive (App Puxa Malinha › nome da viagem) com as subpastas Transporte, Hospedagem, Alimentação e Turismo.</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn pri" data-act="newTrip">Criar viagem ${ic('arrow')}</button></div></div></div>`;
+  if (S.modal !== 'settings') return '';
+  return `<div class="ov"><div class="card modal"><h3>${ic('user')} Perfil e configurações</h3><p class="small mut" style="margin-top:-6px">${esc(S.email || '')}</p>
+  ${S.mustChange ? '<p class="warn">Você está usando a senha padrão (123456). Defina uma nova senha agora.</p>' : ''}
+  <h4>Trocar senha</h4>
+  <label>Senha atual<input type="password" id="pw-a"></label>
+  <label>Nova senha (mín. 6 caracteres)<input type="password" id="pw-n"></label>
+  <label>Confirmar nova senha<input type="password" id="pw-c"></label>
+  <button class="btn pri" data-act="chPw">Salvar senha</button>
+  <h4>${ic('bank')} Instituições (cartão de débito / conta global)</h4>
+  <p class="hint">Espécie, Pix e Cartão de crédito (Cred) são fixos. Inclua ou exclua bancos como Wise, Nomad, etc.</p>
+  ${S.insts.map(i => `<div class="row" style="align-items:center">${F('Instituicoes', i, 'nome')}${del('Instituicoes', i.id)}</div>`).join('')}
+  <button class="btn sm" data-act="addInst">${ic('plus')} Instituição</button>
+  <div class="row" style="margin-top:16px;justify-content:space-between"><button class="btn dang" data-act="logout">${ic('logout')} Sair</button><button class="btn" data-act="closeModal">Fechar</button></div></div></div>`;
+}
+
+/* ---------- Configurações ---------- */
+function vConfig() {
+  const c = Object.assign({}, CFG_PADRAO, S.cfg || {});
+  const inp = (k, lbl, suf) => `<label>${lbl}<span class="row" style="gap:6px;align-items:center"><input type="number" min="0" step="any" class="w90" data-cfg="${k}" data-k="cfg|${k}" value="${esc(c[k])}"> ${suf}</span><small class="mut">padrão: ${n2(CFG_PADRAO[k])}</small></label>`;
+  return topbar() + `<main class="wrap"><button class="iconbtn" data-act="cfgBack">${ic('back')} Voltar</button>
+   <section class="hero"><div class="pad"><div class="eyebrow">Configurações</div><h1 style="margin-top:8px">Fatores de cálculo</h1>
+   <p class="mut" style="margin:0">Valem para as viagens em planejamento e em preparativos. Quando uma viagem entra em execução, os fatores daquele momento ficam guardados nela.</p></div></section>
+   <section class="card"><h3>${ic('coin')}Pontos ALL</h3><div class="row">${inp('allPorReal', 'R$ 1,00 corresponde a', 'pontos ALL')}</div>
+    <p class="hint">Converte em reais as hospedagens pagas com pontos ALL (no roteiro e no custo estimado).</p></section>
+   <section class="card"><h3>${ic('clock')}Antecedência para chegar ao ponto de embarque</h3><div class="row">
+    ${inp('antAereoInt', 'Aéreo internacional', 'min antes')}${inp('antAereoDom', 'Aéreo doméstico', 'min antes')}${inp('antFerroInt', 'Ferroviário internacional', 'min antes')}${inp('antFerroDom', 'Ferroviário doméstico', 'min antes')}</div>
+    <p class="hint">Aparece como sugestão esmaecida na Programação do dia de cada partida (Transporte – trechos). Doméstico ou internacional é detectado pelos países e pode ser escolhido no trecho, na coluna "Âmbito".</p></section>
+   <button class="btn" data-act="cfgReset">${ic('refresh')} Restaurar padrões</button></main>` + bottomNav('Configurações');
+}
+
+/* ---------- viagem ---------- */
+function vTrip() {
+  const X = C(); S.X = X; const t = S.d.trip;
+  syncResumo(X);
+  let body = '';
+  if (S.tab === 'plan') body = vPlan(X);
+  else if (S.tab === 'prep') body = vPrep(X);
+  else if (S.tab === 'exec') body = vExec(X);
+  else if (S.tab === 'rel') body = vRel(X);
+  else body = vArq(X);
+  const r = resumoCard(X), fams = Object.keys(X.fams).length, cidades = X.cs.map(c => c.nome).filter(Boolean).join(' · ');
+  const outras = S.trips.length > 1 ? `<select id="trip-switch" aria-label="Trocar de viagem">${opts(S.trips.map(x => [x.id, x.nome]), t.id)}</select>` : '';
+  return topbar() + `<main class="wrap"><section class="hero triphead">${photo(t, true)}<div class="pad">
+    <div class="row1">${F('Viagens', t, 'nome', { cls: 'tname' })}${outras}</div>
+    <div class="mut">${esc(cidades || 'Destinos a definir')}</div>
+    <div class="meta"><span>${ic('calendar')}${r.inicio ? fmtD(r.inicio) : 'Data a definir'}${r.fim ? ' a ' + fmtD(r.fim) : ''}</span><span class="badge st-${t.status}">${STATUS[t.status] || ''}</span></div>
+    <div class="stats-inline"><div><small>Duração</small><b>${r.dias || '—'} dias</b></div><div><small>Viajantes</small><b>${X.trav.length}</b></div><div><small>Famílias</small><b>${fams}</b></div><div><small>Orçamento</small><b>${r.plan ? money(r.plan) : '—'}</b></div></div>
+    <div class="bar"><i style="width:${r.prog}%"></i></div><small>${r.prog}% dos itens básicos do planejamento</small></div></section>
+   ${stageStrip(t.status, true)}
+   <div class="subnav"><button class="${S.tab === 'arq' ? 'on' : ''}" data-act="tab" data-tab="arq">${ic('folder')} Arquivos</button>
+    <button data-act="refreshRates">${ic('refresh')} Atualizar cotações</button>
+    <button data-act="config">${ic('settings')} Configurações</button>
+    <span class="rates">${S.ratesInfo ? 'Cotações: ' + esc(S.ratesInfo.fonte) : ''}</span></div>
+   ${body}</main>${dlists()}` + bottomNav(S.tab === 'arq' ? 'Arquivos' : S.tab === 'rel' ? 'Finanças' : 'Viagens');
+}
+function dlists() {
+  return `<datalist id="dl-pais">${PAISES.map(p => `<option value="${esc(p[0])}">`).join('')}</datalist>
+  <datalist id="dl-moeda">${MOEDAS_COMUNS.map(m => `<option value="${m}">`).join('')}</datalist>
+  <datalist id="dl-fam">${[...new Set(S.d.Viajantes.map(v => v.familia).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>`;
+}
+function filesOf(refId) { return S.d.Arquivos.filter(a => a.refId === refId); }
+function attachBtn(cat, cid, rt, rid) {
+  const fs = rid ? filesOf(rid) : [];
+  return `<button class="ic" title="Anexar arquivo (voucher, cartão de embarque…)" data-act="attach" data-cat="${esc(cat)}" data-cid="${esc(cid || '')}" data-rt="${rt}" data-rid="${esc(rid || '')}">${ic('clip')}</button>` +
+    fs.map(f => `<a href="${esc(f.url)}" target="_blank" title="${esc(f.nome)}" class="ic">${ic('file')}</a>`).join('');
+}
+
+/* ======================= 1. PLANEJAMENTO INICIAL ======================= */
+function vPlan(X) {
+  const t = S.d.trip;
+  return `<section class="card"><h3>${ic('settings')}Dados da viagem</h3><div class="row">
+   <label>Cidade de origem ${F('Viagens', t, 'origem')}</label>
+   <label>Data de início ${F('Viagens', t, 'dataInicio', { type: 'date' })}</label>
+   <label>Etapa atual ${F('Viagens', t, 'status', { sel: Object.entries(STATUS) })}</label>
+   <span class="sp"></span><button class="btn sm dang" data-act="delTrip">Excluir viagem</button></div>
+   <p class="hint">Check-in padrão 14h · check-out padrão 12h. A data de início é usada quando os trechos ainda não têm horários.</p></section>
+   ${secViajantes(X)}${secCidades(X)}${secTrechos(X)}${secPagadores(X)}${secCrono(X)}${secResumo(X)}`;
+}
+
+function faixa(v) { if (!has(v.idade)) return '<span class="pill">adulto?</span>'; const a = num(v.idade); return a < 2 ? '<span class="pill">bebê (não paga)</span>' : a < 18 ? '<span class="pill">criança/adolescente</span>' : '<span class="pill">adulto</span>'; }
+function secViajantes(X) {
+  const rows = S.d.Viajantes.map(v => `<tr><td>${F('Viajantes', v, 'nome', { ph: 'Nome' })}</td><td>${F('Viajantes', v, 'familia', { ph: 'Ex.: Família Silva', list: 'dl-fam' })}</td>
+   <td>${F('Viajantes', v, 'idade', { type: 'number', cls: 'w70', ph: 'anos' })}</td><td>${faixa(v)}</td><td>${del('Viajantes', v.id)}</td></tr>`).join('');
+  return `<section class="card"><h3>${ic('users')}Viajantes</h3><div class="tw"><table class="tbl-in"><thead><tr><th>Nome</th><th>Família</th><th>Idade na viagem</th><th>Faixa</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <button class="btn" data-act="add" data-t="Viajantes">+ Viajante</button>
+  <p class="hint">Use o mesmo nome de família para agrupar custos. Bebês (&lt;2 anos) não pagam passagem nem hospedagem; custos "÷ adultos" (ex.: aluguel de carro) são divididos só entre maiores de 18.</p></section>`;
+}
+
+function secCidades(X) {
+  const cards = X.cs.map((c, i) => {
+    const sA = sugest(c, 'Alimentação'), sT = sugest(c, 'Turismo'), sM = sugest(c, 'Transporte'), all = c.hospPagto === 'ALL';
+    const ptsCid = num(c.hospPontos) * (c.hospModo === 'diaria' ? c.n : 1);
+    const sugTag = (s, f) => s ? `<small class="sug" data-act="useSug" data-id="${c.id}" data-f="${f}" data-v="${s.v.toFixed(2)}">Sugestão: ${money(s.v, c.moeda)} — ${esc(s.fonte)} (usar)</small>` : '<small class="mut">sem histórico para sugerir</small>';
+    return `<div class="city"><div class="cityh"><b>${i + 1}.</b>${F('Cidades', c, 'nome', { ph: 'Cidade' })}
+     <button class="ic" data-act="mv" data-id="${c.id}" data-dir="-1" title="Subir">${ic('up')}</button><button class="ic" data-act="mv" data-id="${c.id}" data-dir="1" title="Descer">${ic('down')}</button>${del('Cidades', c.id)}</div>
+    <div class="row"><label>País ${F('Cidades', c, 'pais', { list: 'dl-pais' })}</label><label>Moeda ${F('Cidades', c, 'moeda', { list: 'dl-moeda', cls: 'w80' })}</label>
+     <label>Dias (diárias) ${F('Cidades', c, 'noites', { type: 'number', cls: 'w70' })}</label><label>Cotação<b style="color:var(--tx)">${quote(c.moeda)}</b></label>
+     <label>Período<b style="color:var(--tx)">${fmtDs(c.checkin)} 14h → ${fmtDs(c.checkout)} 12h</b></label></div>
+    <fieldset><legend>${ic('bed')} Hospedagem</legend><div class="row">
+     <label>Tipo ${F('Cidades', c, 'hospTipo', { sel: ['Hotel', 'Airbnb'] })}</label>
+     <label class="grow">Nome ou endereço (opcional) ${F('Cidades', c, 'hospLocal')}</label>
+     <label>Pagamento ${F('Cidades', c, 'hospPagto', { sel: [['dinheiro', 'Dinheiro / cartão'], ['ALL', 'Pontos ALL']] })}</label>
+     <label>O valor informado é ${F('Cidades', c, 'hospModo', { sel: [['total', 'Total das diárias'], ['diaria', 'De uma diária']] })}</label>
+     ${all ? `<label>Pontos ALL ${F('Cidades', c, 'hospPontos', { type: 'number', cls: 'w120' })}</label>${ptsCid && num(X.fat.allPorReal) ? `<label>Equivale a<b style="color:var(--tx)">${money(ptsCid / num(X.fat.allPorReal))}</b></label>` : ''}`
+        : `<label>Valor ${F('Cidades', c, 'hospValor', { type: 'number', cls: 'w120' })}</label><label>Moeda ${F('Cidades', c, 'hospMoeda', { list: 'dl-moeda', cls: 'w80', ph: c.moeda })}</label>
+        <label>Como dividir ${F('Cidades', c, 'hospRateio', { sel: Object.entries(RATEIOS) })}</label><label>Pago por ${F('Cidades', c, 'hospPagador', { sel: travOpts(), blank: '(rateio)' })}</label>`}
+    </div><div class="acts">${attachBtn('Hospedagem', c.id, 'cidade', c.id)}${!all && num(c.hospValor) ? `<button class="btn sm" data-act="regGasto" data-kind="hosp" data-id="${c.id}">${ic('card')} Registrar como gasto já pago</button>` : ''}</div></fieldset>
+    <div class="row"><label><span class="row" style="gap:5px;align-items:center">${ic('food', 'var(--c-alim)')} Alimentação: média/dia/pessoa (${esc(c.moeda)})</span> ${F('Cidades', c, 'alimDia', { type: 'number', cls: 'w120', ph: sA ? sA.v.toFixed(2) : '' })}${sugTag(sA, 'alimDia')}</label>
+     <label><span class="row" style="gap:5px;align-items:center">${ic('ticket', 'var(--c-tur)')} Turismo: média/dia/pessoa (${esc(c.moeda)})</span> ${F('Cidades', c, 'turDia', { type: 'number', cls: 'w120', ph: sT ? sT.v.toFixed(2) : '' })}${sugTag(sT, 'turDia')}</label>
+     <label><span class="row" style="gap:5px;align-items:center">${ic('bus', 'var(--c-transp)')} Mobilidade (deslocamentos na cidade): média/dia/pessoa (${esc(c.moeda)})</span> ${F('Cidades', c, 'mobDia', { type: 'number', cls: 'w120', ph: sM ? sM.v.toFixed(2) : '' })}${sugTag(sM, 'mobDia')}</label></div></div>`;
+  }).join('');
+  return `<section class="card"><h3>${ic('map')}Roteiro – cidades na ordem da visita</h3>${cards || '<p class="mut">Adicione as cidades na ordem em que serão visitadas.</p>'}
+   <button class="btn" data-act="add" data-t="Cidades">+ Cidade</button></section>`;
+}
+
+function secTrechos(X) {
+  const paraOpts = [...X.cs.map(c => [c.id, c.nome || '(cidade)']), ['RETORNO', '↩ Retorno à origem']];
+  const rows = X.trechos.map((t, i) => `<tr><td>${i + 1}</td><td>${F('Trechos', t, 'de', { ph: X.deSug[t.id] || 'De', title: X.deSug[t.id] ? 'Sugestão: ' + X.deSug[t.id] + ' (digite outra cidade se quiser)' : '' })}</td><td>${F('Trechos', t, 'paraCidadeId', { sel: paraOpts, blank: 'Para…' })}</td>
+   <td>${F('Trechos', t, 'modal', { sel: MODAIS })}</td><td>${F('Trechos', t, 'ambito', { sel: [['int', 'Internacional'], ['dom', 'Doméstico']], blank: 'Auto: ' + (X.ambAuto(t) === 'dom' ? 'doméstico' : 'internacional') })}</td>
+   <td>${DT('Trechos', t, 'partida', X.partSug[t.id])}</td><td>${DT('Trechos', t, 'chegada')}</td>
+   <td>${F('Trechos', t, 'valor', { type: 'number' })}</td><td>${F('Trechos', t, 'moeda', { list: 'dl-moeda', ph: 'BRL' })}</td>
+   <td>${F('Trechos', t, 'rateio', { sel: Object.entries(RATEIOS) })}</td><td>${F('Trechos', t, 'pagador', { sel: travOpts(), blank: '(rateio)' })}</td>
+   <td class="nw">${attachBtn('Transporte', t.paraCidadeId !== 'RETORNO' ? t.paraCidadeId : '', 'trecho', t.id)}${num(t.valor) ? `<button class="ic" title="Registrar como gasto já pago" data-act="regGasto" data-kind="trecho" data-id="${t.id}">${ic('card')}</button>` : ''}${del('Trechos', t.id)}</td></tr>`).join('');
+  return `<section class="card"><h3>${ic('plane')}Transporte – trechos</h3><div class="tw"><table class="tbl-in tbl-trechos"><thead><tr><th>#</th><th>De</th><th>Para</th><th>Modal</th><th>Âmbito</th><th>Partida</th><th>Chegada</th><th>Valor</th><th>Moeda</th><th>Como calcular</th><th>Pago por</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+   <button class="btn" data-act="add" data-t="Trechos">+ Trecho</button>${X.cs.length ? '<button class="btn" data-act="genTrechos">Gerar trechos a partir do roteiro</button>' : ''}
+   <p class="hint">Inclua ida (origem → 1ª cidade), trechos entre cidades e o retorno. A chegada a uma cidade define o check-in dela. Datas e horas: escolha no calendário e no relógio ou digite (ex.: 0810 = 08:10). Em cinza aparecem sugestões: "De" repete o destino do trecho anterior e a data de partida soma as diárias da cidade. Defina o horário para confirmar a data sugerida. Para aluguel de carro use "Total ÷ adultos". 📎 anexa cartões de embarque e vouchers na pasta Transporte da viagem.</p></section>`;
+}
+
+function secPagadores(X) {
+  return `<section class="card"><h3>${ic('wallet')}Viajante que custeia uma categoria inteira</h3>
+   <p class="hint">Se alguém vai pagar TODOS os itens de uma categoria para o grupo, selecione aqui. Para apenas alguns itens (ex.: algumas hospedagens), use "Pago por" no próprio item.</p>
+   <div class="row">${CATS.map(c => `<label>${c}<select data-pag="${c}"><option value="">(rateio normal)</option>${opts(travOpts(), X.pag[c] || '')}</select></label>`).join('')}</div></section>`;
+}
+
+function secCrono(X) {
+  const rows = X.cs.map(c => {
+    let nA = '', nD = '';
+    if (c.arr) { const h = toMin(c.arr.slice(11, 16)); nA = `chega ${fmtDT(c.arr)}` + (c.arr.slice(0, 10) === c.checkin && h != null && h < 840 ? ` <span class="warn">(espera ${fromMin(840 - h)} até o check-in)</span>` : ''); }
+    if (c.dep) { const h = toMin(c.dep.slice(11, 16)); nD = `parte ${fmtDT(c.dep)}` + (c.dep.slice(0, 10) === c.checkout && h != null && h > 720 ? ` <span class="warn">(${fromMin(h - 720)} entre o check-out e a partida)</span>` : ''); }
+    return `<tr><td><b>${esc(c.nome || '?')}</b></td><td>${fmtD(c.checkin)} 14:00</td><td>${fmtD(c.checkout)} 12:00</td><td class="n">${c.n}</td><td class="small">${nA}${nA && nD ? '<br>' : ''}${nD}</td></tr>`;
+  }).join('');
+  const dd = Math.floor(X.totalH / 24), hh = Math.round(X.totalH - dd * 24);
+  return `<section class="card"><h3>${ic('calendar')}Cronologia</h3><div class="tw"><table><thead><tr><th>Cidade</th><th>Check-in</th><th>Check-out</th><th class="n">Dias</th><th>Observações</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <div class="kpis"><div class="kpi"><span>Saída da origem</span><b>${fmtDT(X.startDT)}</b></div><div class="kpi"><span>Chegada de volta</span><b>${fmtDT(X.endDT)}</b></div>
+   <div class="kpi"><span>Tempo total</span><b>${dd} dias e ${hh} h</b></div><div class="kpi"><span>Dias de calendário</span><b>${X.days.length}</b></div>
+   <div class="kpi"><span>Dias nas cidades</span><b>${sum(X.cs, c => c.n)}</b></div></div>
+   <p class="hint">Sem horários de transporte, considera-se saída no check-in da 1ª cidade (14h) e retorno no check-out da última (12h).</p></section>`;
+}
+
+function secResumo(X) {
+  const semCot = X.items.filter(i => i.semCot).map(i => i.moeda);
+  const curList = o => Object.entries(o).map(([m, v]) => `<span class="pill">${money(v, m)}</span>`).join(' ');
+  const livelo = X.ALL * ALL_LIVELO, usd = livelo / LIVELO_USD;
+  const Pn = X.P.length || 1;
+  return `<section class="card"><h3>${ic('calculator')}Custo estimado da viagem (planejamento inicial)</h3>
+   ${semCot.length ? `<p class="warn">Sem cotação para: ${[...new Set(semCot)].join(', ')} — confira o código da moeda.</p>` : ''}
+   <div class="kpis"><div class="kpi"><span>Total estimado (R$)</span><b>${money(X.totalBRL)}</b></div><div class="kpi"><span>Média por pessoa pagante (${X.P.length})</span><b>${money(X.totalBRL / Pn)}</b></div>
+   ${X.ALL ? `<div class="kpi"><span>Pontos ALL necessários</span><b>${n0(X.ALL)}</b></div>${X.allBRL ? `<div class="kpi"><span>Pontos ALL em reais (R$ 1 = ${n2(num(X.fat.allPorReal))} pts)</span><b>${money(X.allBRL)}</b></div>` : ''}<div class="kpi"><span>Equivalente em Livelo</span><b>${n0(livelo)}</b></div><div class="kpi"><span>Equivalente em US$</span><b>${money(usd, 'USD')}</b><span>≈ ${money(toBRL(usd, 'USD'))}</span></div>` : ''}</div>
+   <div class="tw"><table><thead><tr><th>Categoria</th><th class="n">Total (R$)</th><th>Na moeda de origem</th></tr></thead><tbody>
+   ${CATS.map(c => `<tr><td>${c}</td><td class="n">${money(X.catBRL[c])}</td><td>${curList(X.catCur[c])}${c === 'Hospedagem' && X.ALL ? ` <span class="pill">+ ${n0(X.ALL)} pts ALL (fora do total)</span>` : ''}</td></tr>`).join('')}
+   <tr class="tot"><td>Total</td><td class="n">${money(X.totalBRL)}</td><td></td></tr></tbody></table></div>
+   ${X.allCities.length ? `<p class="hint">Hospedagens com pontos ALL: ${X.allCities.map(a => esc(a[0]) + ' (' + n0(a[1]) + ')').join(', ')}. 1 ALL = 3,5 Livelo; 4 Livelo = US$ 1. O valor em reais usa o fator definido em Configurações.</p>` : ''}
+   <h4>Por viajante</h4><div class="tw"><table><thead><tr><th>Viajante</th><th>Família</th>${CATS.map(c => `<th class="n">${c}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+   ${X.trav.map(v => `<tr><td>${esc(v.nome)}</td><td>${esc(X.famOf(v.id))}</td>${CATS.map(c => `<td class="n">${money(X.perT[v.id][c] || 0)}</td>`).join('')}<td class="n"><b>${money(X.perT[v.id].total)}</b></td></tr>`).join('')}</tbody></table></div>
+   <h4>Por família</h4><div class="tw"><table><thead><tr><th>Família</th><th>Membros</th>${CATS.map(c => `<th class="n">${c}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+   ${Object.entries(X.fams).map(([f, o]) => `<tr><td><b>${esc(f)}</b></td><td class="small">${esc(o.membros.join(', '))}</td>${CATS.map(c => `<td class="n">${money(o[c] || 0)}</td>`).join('')}<td class="n"><b>${money(o.total)}</b></td></tr>`).join('')}</tbody></table></div>
+   <p class="hint">Valores convertidos pela cotação atual. Itens com "Pago por" (ou categoria com pagador único) são lançados integralmente para quem paga.</p></section>`;
+}
+
+/* ======================= 2. PREPARATIVOS ======================= */
+function prepNeeds(X) {
+  const out = {};
+  X.levarMoedas.forEach(m => {
+    const need = {}; CATS_DIA.forEach(c => need[c] = sum(X.items.filter(i => i.cat === c && i.moeda === m), i => i.totalOrig));
+    const evp = sum(X.days, d => sum(X.dayPlan(d).filter(p => p.cur === m), p => p.tot));
+    const pess = sum(S.d.Levar.filter(l => l.moeda === m), l => num(l.valor));
+    const pre = sum(X.actuals.filter(a => a.fase === 'pre' && a.cur === m && a.cat !== 'Pessoal'), a => a.tot);
+    const grupo = sum(CATS_DIA, c => need[c]);
+    const aloc = J((S.d.Alocacao.find(a => a.moeda === m) || {}).dados, {});
+    out[m] = { need, evp, pess, pre, grupo, total: grupo + pess, aloc };
+  });
+  return out;
+}
+
+function vPrep(X) {
+  const N = prepNeeds(X);
+  return secInst(X) + secMoedas(X, N) + secPessoal(X) + secCompras(X, N) + secPre(X) + secProg(X, 'prep');
+}
+
+function secInst(X) {
+  return `<section class="card"><h3>${ic('bank')}Formas de levar dinheiro nesta viagem</h3><div class="row">
+   <label class="row" style="flex-direction:row;align-items:center"><input type="checkbox" checked disabled> Espécie</label>
+   ${S.insts.map(i => `<label style="flex-direction:row;align-items:center;gap:5px"><input type="checkbox" data-inst="${esc(i.nome)}"${X.insts.includes(i.nome) ? ' checked' : ''}> ${esc(i.nome)}</label>`).join('')}
+   <button class="btn sm" data-act="settings">Gerenciar instituições</button></div>
+   <p class="hint">Marque só as instituições usadas nesta viagem (ex.: só Wise; Wise + espécie; Wise + Nomad + espécie…).</p></section>`;
+}
+
+function secMoedas(X, N) {
+  if (!X.levarMoedas.length) return `<section class="card"><h3>${ic('coin')}Moedas da viagem</h3><p class="mut">Cadastre as cidades (com moeda estrangeira) no planejamento inicial.</p></section>`;
+  const blocos = X.levarMoedas.map(m => {
+    const n = N[m]; const tot = n.total; const somaPct = sum(X.mods, k => num(n.aloc[k]));
+    return `<div class="city"><div class="cityh"><b style="font-size:16px">${m}</b><span class="pill">${quote(m)}</span></div>
+     <div class="tw"><table><tbody>
+      ${CATS_DIA.map(c => `<tr><td>${c} (planejamento inicial)</td><td class="n">${money(n.need[c], m)}</td></tr>`).join('')}
+      <tr><td>Uso pessoal dos viajantes</td><td class="n">${money(n.pess, m)}</td></tr>
+      <tr class="tot"><td>Total a levar em ${m}</td><td class="n">${money(tot, m)} <span class="mut small">≈ ${money(toBRL(tot, m))}</span></td></tr>
+      <tr><td class="mut small">Referência: soma da programação (eventos)</td><td class="n mut small">${money(n.evp, m)}</td></tr>
+      ${n.pre ? `<tr><td class="mut small">Já pago antecipadamente nesta moeda</td><td class="n mut small">${money(n.pre, m)}</td></tr>` : ''}
+     </tbody></table></div>
+     <h4>Como levar (% do total)</h4><div class="row">
+      ${X.mods.map(k => `<label>${esc(k)}<span class="row" style="gap:4px;align-items:center"><input type="number" class="w70" min="0" max="100" step="any" data-aloc="${m}" data-mod="${esc(k)}" data-k="aloc|${m}|${esc(k)}" value="${has(n.aloc[k]) ? n.aloc[k] : ''}">% <b style="color:var(--tx)">${money(tot * num(n.aloc[k]) / 100, m)}</b></span></label>`).join('')}
+     </div><p class="hint">${Math.abs(somaPct - 100) < 0.001 ? '<span class="pos">✔ 100% distribuído</span>' : `Distribuído: ${n2(somaPct)}% · <span class="warn">restam ${n2(100 - somaPct)}%</span>`}</p></div>`;
+  }).join('');
+  return `<section class="card"><h3>${ic('coin')}Quanto levar em cada moeda</h3>${blocos}</section>`;
+}
+
+function secPessoal(X) {
+  if (!X.levarMoedas.length || !X.trav.length) return '';
+  const val = (v, m) => { const l = S.d.Levar.find(x => x.viajanteId === v && x.moeda === m); return l ? l.valor : ''; };
+  return `<section class="card"><h3>${ic('wallet')}Valor que cada pessoa leva para uso próprio</h3><div class="tw"><table class="tbl-in"><thead><tr><th>Viajante</th>${X.levarMoedas.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>
+   ${X.trav.map(v => `<tr><td>${esc(v.nome)} <span class="small mut">${esc(v.familia || '')}</span></td>${X.levarMoedas.map(m => `<td><input type="number" step="any" data-levar="${v.id}|${m}" data-k="levar|${v.id}|${m}" value="${esc(val(v.id, m))}"></td>`).join('')}</tr>`).join('')}
+   </tbody></table></div><p class="hint">Esses valores somam-se ao total de cada moeda e servem de base para o controle pessoal na Execução.</p></section>`;
+}
+
+function secCompras(X, N) {
+  if (!X.levarMoedas.length) return '';
+  const tot = {}; S.d.Compras.forEach(c => { tot[c.moeda] = tot[c.moeda] || {}; tot[c.moeda][c.modalidade] = (tot[c.moeda][c.modalidade] || 0) + num(c.valor); });
+  const painel = X.levarMoedas.map(m => {
+    const n = N[m];
+    const linhas = X.mods.map(k => { const meta = n.total * num(n.aloc[k]) / 100, comp = (tot[m] || {})[k] || 0, falta = meta - comp; return `<tr><td>${m}</td><td>${esc(k)}</td><td class="n">${money(meta, m)}</td><td class="n">${money(comp, m)}</td><td class="n">${falta > 0.005 ? `<span class="warn">${money(falta, m)}</span>` : '<span class="pos">✔ completo</span>'}</td></tr>`; }).join('');
+    const tc = sum(Object.values(tot[m] || {}));
+    return linhas + `<tr class="tot"><td>${m}</td><td>Total</td><td class="n">${money(n.total, m)}</td><td class="n">${money(tc, m)}</td><td class="n">${money(Math.max(0, n.total - tc), m)}</td></tr>`;
+  }).join('');
+  const rows = S.d.Compras.slice().sort((a, b) => String(a.data).localeCompare(b.data)).map(c => `<tr><td>${F('Compras', c, 'data', { type: 'date' })}</td><td>${F('Compras', c, 'moeda', { sel: X.levarMoedas })}</td>
+   <td>${F('Compras', c, 'modalidade', { sel: X.mods })}</td><td>${F('Compras', c, 'valor', { type: 'number' })}</td><td>${F('Compras', c, 'cotBRL', { type: 'number', title: 'R$ pagos por unidade' })}</td>
+   <td>${F('Compras', c, 'viajanteId', { sel: travOpts(), blank: '(grupo)' })}</td><td>${F('Compras', c, 'destino', { sel: [['grupo', 'Gastos do grupo'], ['pessoal', 'Uso pessoal']] })}</td><td class="n">${money(num(c.valor) * num(c.cotBRL))}</td><td>${del('Compras', c.id)}</td></tr>`).join('');
+  return `<section class="card"><h3>${ic('cart')}Compra de moeda</h3><div class="tw"><table><thead><tr><th>Moeda</th><th>Modalidade</th><th class="n">Meta</th><th class="n">Já comprado</th><th class="n">Falta comprar</th></tr></thead><tbody>${painel}</tbody></table></div>
+   <h4>Compras registradas</h4><div class="tw"><table class="tbl-in"><thead><tr><th>Data</th><th>Moeda</th><th>Modalidade</th><th>Valor</th><th>Cotação (R$)</th><th>Quem guarda</th><th>Destino</th><th class="n">Custo R$</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+   <button class="btn" data-act="addCompra">+ Compra</button><p class="hint">"Quem guarda" define a família dona do saldo. Marque "Uso pessoal" para o dinheiro próprio de um viajante.</p></section>`;
+}
+
+function secPre(X) {
+  const curs = [...new Set(['BRL', 'USD', ...X.moedas])];
+  const pre = S.d.Gastos.filter(g => g.fase === 'pre');
+  const rows = pre.map(g => `<tr><td>${F('Gastos', g, 'data', { type: 'date' })}</td><td>${F('Gastos', g, 'categoria', { sel: CATS_G })}</td><td>${F('Gastos', g, 'descricao', { ph: 'Descrição' })}</td>
+   <td>${F('Gastos', g, 'valor', { type: 'number' })}</td><td>${F('Gastos', g, 'moeda', { sel: curs })}</td><td>${F('Gastos', g, 'pagto', { sel: X.pagtos })}</td>
+   <td>${F('Gastos', g, 'viajanteId', { sel: travOpts(), blank: '(grupo)' })}</td><td class="n">${money(X.aBRL({ tot: num(g.valor), cur: g.moeda, cotBRL: num(g.cotBRL) }))}</td><td>${del('Gastos', g.id)}</td></tr>`).join('');
+  const evPre = X.actuals.filter(a => a.ev && a.fase === 'pre');
+  const rowsEv = evPre.map(a => `<tr class="evpre"><td>${fmtD(a.data)}</td><td>${esc(a.cat)}</td><td>Evento já pago: ${esc(a.desc || 'evento')}</td><td class="n">${money(a.tot, a.cur)}</td><td>${esc(a.cur)}</td><td>${esc(a.pagto || '—')}</td><td>${a.viajanteId ? esc(X.tname(a.viajanteId)) : '(grupo)'}</td><td class="n">${money(X.aBRL(a))}</td><td class="small mut">na Programação</td></tr>`).join('');
+  const tot = sum(pre, g => X.aBRL({ tot: num(g.valor), cur: g.moeda, cotBRL: num(g.cotBRL) })) + sum(evPre, a => X.aBRL(a));
+  return `<section class="card"><h3>${ic('receipt')}Gastos já realizados antes da viagem</h3><div class="tw"><table class="tbl-in"><thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th>Valor</th><th>Moeda</th><th>Pagamento</th><th>Pago por</th><th class="n">R$</th><th></th></tr></thead><tbody>${rows}${rowsEv}
+   <tr class="tot"><td colspan="7">Total pago antecipadamente</td><td class="n">${money(tot)}</td><td></td></tr></tbody></table></div>
+   <button class="btn" data-act="addGasto" data-fase="pre">+ Gasto antecipado</button><p class="hint">Passagens, reservas e ingressos pagos no Brasil (em R$, US$ ou na moeda do destino) entram no custo final real da viagem.</p></section>`;
+}
+
+/* programação dos dias (Preparativos e Execução) */
+function secProg(X, mode) {
+  if (!X.days.length) return '';
+  const key = mode === 'exec' ? 'execDate' : 'progDate', exec = mode === 'exec';
+  if (!S[key] || !X.days.includes(S[key])) { const t = today(); S[key] = X.days.includes(t) ? t : X.days[0]; }
+  const date = S[key], city = X.cityOf(date), cc = city ? city.moeda : 'BRL';
+  const curs = [...new Set([cc, ...X.moedas])];
+  const bad = conflicts(date);
+  const ordem = v => (toMin(v) == null ? 9999 : toMin(v));
+  const evs = S.d.Eventos.filter(e => e.data === date).map(e => ({ tipo: 'ev', e, k: ordem(e.inicio) }));
+  const embs = X.embarques.filter(m => m.data === date).map(m => ({ tipo: 'emb', m, k: ordem(m.inicio) }));
+  const lista = evs.concat(embs).sort((a, b) => a.k - b.k);
+  const dayOpts = X.days.map((d, i) => [d, `Dia ${i + 1} · ${fmtDs(d)}`]);
+  const chips = X.days.map((d, i) => { const c = X.cityOf(d); const n = S.d.Eventos.filter(e => e.data === d).length; return `<button class="chip ${d === date ? 'on' : ''}" data-act="pickDay" data-key="${key}" data-d="${d}">Dia ${i + 1}<br><small>${wd(d)} ${fmtDs(d)}</small><br><small>${esc(c ? c.nome : '')}${n ? ' · ' + n : ''}</small></button>`; }).join('');
+
+  // sugestão esmaecida: chegar ao ponto de embarque com a antecedência das Configurações
+  const linhaEmb = m => `<div class="evl emb" title="Sugestão automática (Configurações › antecedência)"><div class="evl-h"><span class="evl-t">${m.inicio} – ${m.fim}</span>
+     <span class="evl-tt">Chegar ${m.local}${m.dataPartida !== m.data ? ' (partida no dia seguinte)' : ''} · embarque ${esc(m.rota)}</span>
+     <span class="small">${m.ant} min antes · ${m.modal.toLowerCase()} ${m.amb === 'dom' ? 'doméstico' : 'internacional'}</span><span class="pill">sugestão</span></div></div>`;
+
+  const corpo = e => {
+    const p = X.evPlan(e), pg = X.pago(e);
+    const phTxt = p.ph ? (p.pp ? n2(p.pp) : '') : '';
+    const dif = has(e.valorReal) && p.cur === (e.moedaReal || p.cur) ? p.tot - num(e.valorReal) : null;
+    const real = exec ? `<div class="real row"><label>Valor realmente gasto (total) ${F('Eventos', e, 'valorReal', { type: 'number', cls: 'w120', ph: p.tot ? n2(p.tot) : '' })}</label>
+       <label>Moeda ${F('Eventos', e, 'moedaReal', { sel: curs, blank: `(${p.cur})` })}</label><label>Pagamento ${F('Eventos', e, 'pagtoReal', { sel: X.pagtos, blank: e.pagtoPlan ? `(${e.pagtoPlan})` : '—' })}</label>
+       <label>Pago por ${F('Eventos', e, 'viajanteId', { sel: travOpts(), blank: '—' })}</label>
+       ${pg ? `<label class="chk"><input type="checkbox" data-conf="${esc(e.id)}"${e.confirmado === '1' ? ' checked' : ''}> Confirmado: foi esse valor, sem acréscimo</label>`
+            : `<button class="btn sm" data-act="confirmReal" data-id="${e.id}" title="Gastou exatamente o planejado">✓ Igual ao planejado</button>`}
+       ${dif == null ? '' : `<span class="small">${pg && Math.abs(dif) > 0.004 ? (dif < 0 ? 'acréscimo no local: ' : 'desconto: ') : ''}${sig(dif, p.cur)}</span>`}</div>` : '';
+    return `<div class="evt">${F('Eventos', e, 'inicio', { type: 'time', title: 'Início' })}–${F('Eventos', e, 'fim', { type: 'time', title: 'Fim' })}
+       ${F('Eventos', e, 'duracao', { cls: 'w70', ph: 'duração', title: 'Duração (hh:mm)' })}${F('Eventos', e, 'titulo', { cls: 'tt', ph: 'Evento (ex.: Museu das Baleias)' })}
+       ${bad.has(e.id) ? '<span class="neg small">⚠ conflito</span>' : ''}</div>
+      <div class="row"><label>Categoria ${F('Eventos', e, 'categoria', { sel: CATS_EV })}</label>
+       <label>Valor planejado ${F('Eventos', e, 'valorPlan', { type: 'number', cls: 'w90', ph: phTxt })}</label>
+       <label class="chk" title="O evento já foi pago antes da viagem: entra nos gastos já realizados"><input type="checkbox" data-pago="${esc(e.id)}"${pg ? ' checked' : ''}> Já pago</label>
+       <label>Forma ${F('Eventos', e, 'modoPlan', { sel: [['pp', 'por pessoa'], ['total', 'total']] })}</label>
+       <label>Moeda ${F('Eventos', e, 'moedaPlan', { sel: curs, blank: `(${cc})` })}</label><label>Pagamento ${F('Eventos', e, 'pagtoPlan', { sel: X.pagtos, blank: '—' })}</label>
+       <label>Dia ${F('Eventos', e, 'data', { sel: dayOpts })}</label>
+       <span class="small mut">= ${money(p.tot, p.cur)} no total${p.ph ? ' (média planejada)' : ''}${pg ? ' · já pago' : ''}</span><span class="sp"></span>${attachBtn(e.categoria === 'Pessoal' ? 'Turismo' : e.categoria, city ? city.id : '', 'evento', e.id)}${del('Eventos', e.id)}</div>${real}`;
+  };
+  const cls = e => `cat-${esc(e.categoria)}${bad.has(e.id) ? ' conf' : ''}${X.pago(e) ? ' pago' : ''}`;
+  const cards = lista.map(it => {
+    if (it.tipo === 'emb') return linhaEmb(it.m);
+    const e = it.e;
+    if (!exec) return `<div class="ev ${cls(e)}">${corpo(e)}</div>`;
+    // execução: lista enxuta; clicar no título abre o cartão completo
+    const aberto = !!S.evOpen[e.id];
+    const marcas = `${X.pago(e) ? '<span class="pill pg">já pago</span>' : ''}${has(e.valorReal) ? '<span class="pill">✓ registrado</span>' : ''}${bad.has(e.id) ? '<span class="neg small">⚠</span>' : ''}`;
+    return `<div class="evl ${cls(e)}${aberto ? ' aberto' : ''}" data-ev="${esc(e.id)}"><div class="evl-h"><span class="evl-t">${esc(e.inicio || '--:--')} – ${esc(e.fim || '--:--')}</span>
+      <button class="evl-tt" data-act="evOpen" data-id="${esc(e.id)}" title="${aberto ? '' : 'Abrir detalhes'}">${esc(e.titulo || '(sem título)')}</button>${marcas}
+      <button class="ic evl-x" data-act="${aberto ? 'evClose' : 'evOpen'}" data-id="${esc(e.id)}" title="${aberto ? 'Retrair' : 'Expandir'}" aria-label="${aberto ? 'Retrair' : 'Expandir'}">${ic(aberto ? 'up' : 'down')}</button></div>
+      ${aberto ? `<div class="ev evl-b ${cls(e)}">${corpo(e)}</div>` : ''}</div>`;
+  }).join('');
+  const pl = {}; X.dayPlan(date).forEach(p => pl[p.cur] = (pl[p.cur] || 0) + p.tot);
+  const re = {}; X.actuals.filter(a => a.fase === 'exec' && a.data === date && a.cat !== 'Pessoal').forEach(a => re[a.cur] = (re[a.cur] || 0) + a.tot);
+  return `<section class="card"><h3>${ic(exec ? 'pin' : 'calendar')}${exec ? 'Programação do dia (execução)' : 'Programação dos dias'}</h3><div class="chips">${chips}</div>
+   <h4>Dia ${X.days.indexOf(date) + 1} – ${wd(date)}, ${fmtD(date)} · ${esc(city ? city.nome : '')}</h4>
+   ${cards || '<p class="mut">Nenhum evento neste dia.</p>'}
+   <button class="btn" data-act="addEvento" data-d="${date}">+ Evento</button>
+   <p class="small">Planejado no dia: ${Object.entries(pl).map(([m, v]) => money(v, m)).join(' · ') || '—'}${exec ? ` &nbsp;|&nbsp; Gasto no dia: ${Object.entries(re).map(([m, v]) => money(v, m)).join(' · ') || '—'}` : ''}</p>
+   <p class="hint">Informe início e fim (a duração é calculada) ou um horário + duração. Sem valor, vale a média planejada por pessoa da categoria (em cinza). "Já pago" lança o valor planejado nos gastos antes da viagem.${exec ? ' Clique no título para ver e registrar os detalhes; os detalhes se fecham sozinhos 10 minutos depois de abertos.' : ''}</p></section>`;
+}
+
+/* ======================= 3. EXECUÇÃO ======================= */
+function vExec(X) {
+  if (!X.days.length) return '<section class="card"><p class="mut">Defina o roteiro no planejamento inicial.</p></section>';
+  return secProg(X, 'exec') + secGastosDia(X) + secSaldo(X) + secCarteiras(X) + secPanorama(X);
+}
+
+function secGastosDia(X) {
+  const date = S.execDate, city = X.cityOf(date), curs = [...new Set([city ? city.moeda : 'BRL', ...X.moedas])];
+  const gs = S.d.Gastos.filter(g => g.fase !== 'pre' && g.data === date);
+  const rows = gs.map(g => `<tr><td>${F('Gastos', g, 'categoria', { sel: CATS_G })}</td><td>${F('Gastos', g, 'descricao', { ph: 'Descrição' })}</td><td>${F('Gastos', g, 'valor', { type: 'number' })}</td>
+   <td>${F('Gastos', g, 'moeda', { sel: curs })}</td><td>${F('Gastos', g, 'pagto', { sel: X.pagtos })}</td><td>${F('Gastos', g, 'viajanteId', { sel: travOpts(), blank: '—' })}</td><td>${del('Gastos', g.id)}</td></tr>`).join('');
+  return `<section class="card"><h3>${ic('receipt')}Outros gastos do dia ${fmtDs(date)}</h3><div class="tw"><table class="tbl-in"><thead><tr><th>Categoria</th><th>Descrição</th><th>Valor</th><th>Moeda</th><th>Pagamento</th><th>Quem pagou</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+   <button class="btn" data-act="addGasto" data-fase="exec">+ Gasto</button><button class="btn" data-act="addGasto" data-fase="exec" data-cat="Pessoal">+ Gasto pessoal</button>
+   <p class="hint">Use "Pessoal" para compras pessoais de um viajante (não entram no orçamento do grupo, mas abatem o saldo pessoal).</p></section>`;
+}
+
+function saldoAte(X, ref) {
+  const o = {};
+  X.days.filter(d => d <= ref).forEach(d => X.dayPlan(d).forEach(p => { o[p.cur] = o[p.cur] || { plan: 0, real: 0 }; o[p.cur].plan += p.tot; }));
+  X.actuals.filter(a => a.fase !== 'pre' && a.cat !== 'Pessoal' && a.data <= ref).forEach(a => { o[a.cur] = o[a.cur] || { plan: 0, real: 0 }; o[a.cur].real += a.tot; });
+  return o;
+}
+function secSaldo(X) {
+  const o = saldoAte(X, S.execDate);
+  const rows = Object.entries(o).map(([m, v]) => `<tr><td><b>${m}</b></td><td class="n">${money(v.plan, m)}</td><td class="n">${money(v.real, m)}</td><td class="n">${sig(v.plan - v.real, m)}</td></tr>`).join('');
+  return `<section class="card"><h3>${ic('chart')}Saldo acumulado até ${fmtD(S.execDate)} (planejado − gasto)</h3><div class="tw"><table><thead><tr><th>Moeda</th><th class="n">Planejado acumulado</th><th class="n">Gasto acumulado</th><th class="n">Sobra (+) / Excesso (−)</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="mut">Sem dados ainda.</td></tr>'}</tbody></table></div>
+   <p class="hint">Verde = sobra acumulada; vermelho = gastos acima do planejado. Gastos pessoais não entram nesta conta.</p></section>`;
+}
+
+function carteiras(X) {
+  const fam = {}, pes = {};
+  const add = (o, k, m, mod, v) => { o[k] = o[k] || {}; o[k][m] = o[k][m] || {}; o[k][m][mod] = (o[k][m][mod] || 0) + v; };
+  S.d.Compras.forEach(c => { const v = num(c.valor); add(fam, X.famOf(c.viajanteId), c.moeda, c.modalidade, v); if (c.destino === 'pessoal' && c.viajanteId) add(pes, c.viajanteId, c.moeda, c.modalidade, v); });
+  X.actuals.filter(a => X.mods.includes(a.pagto)).forEach(a => { add(fam, X.famOf(a.viajanteId), a.cur, a.pagto, -a.tot); if (a.cat === 'Pessoal' && a.viajanteId) add(pes, a.viajanteId, a.cur, a.pagto, -a.tot); });
+  return { fam, pes };
+}
+function secCarteiras(X) {
+  const { fam, pes } = carteiras(X);
+  const tabela = (obj, extra) => {
+    const linhas = Object.entries(obj).sort().map(([m, mods]) => { const tot = sum(X.mods, k => mods[k] || 0); return `<tr><td><b>${m}</b></td>${X.mods.map(k => `<td class="n">${mods[k] ? `<span class="${mods[k] < 0 ? 'neg' : ''}">${money(mods[k], m)}</span>` : '—'}</td>`).join('')}<td class="n"><b class="${tot < 0 ? 'neg' : 'pos'}">${money(tot, m)}</b></td>${extra ? extra(m) : ''}</tr>`; }).join('');
+    return linhas;
+  };
+  const head = extra => `<thead><tr><th>Moeda</th>${X.mods.map(k => `<th class="n">${esc(k)}</th>`).join('')}<th class="n">Total disponível</th>${extra || ''}</tr></thead>`;
+  const famHtml = Object.keys(fam).length ? Object.entries(fam).map(([f, o]) => `<h4>${ic('users')}${esc(f)}</h4><div class="tw"><table>${head()}<tbody>${tabela(o)}</tbody></table></div>`).join('') : '<p class="mut">Registre as compras de moeda em Preparativos.</p>';
+  const pesHtml = X.trav.map(v => {
+    const o = pes[v.id] || {};
+    S.d.Levar.filter(l => l.viajanteId === v.id && num(l.valor)).forEach(l => { o[l.moeda] = o[l.moeda] || {}; });
+    if (!Object.keys(o).length) return '';
+    const plano = m => `<td class="n mut">${money(sum(S.d.Levar.filter(l => l.viajanteId === v.id && l.moeda === m), l => num(l.valor)), m)}</td>`;
+    return `<h4>${ic('user')}${esc(v.nome)}</h4><div class="tw"><table>${head('<th class="n">Planejou levar</th>')}<tbody>${tabela(o, plano)}</tbody></table></div>`;
+  }).join('');
+  return `<section class="card"><h3>${ic('wallet')}Quanto cada família ainda tem</h3>${famHtml}<p class="hint">Saldo = moeda comprada pelos membros da família − gastos pagos por eles em espécie/cartões de débito. Cred e Pix não consomem saldo.</p></section>
+  <section class="card"><h3>${ic('user')}Dinheiro pessoal de cada viajante</h3>${pesHtml || '<p class="mut">Registre compras com destino "Uso pessoal" em Preparativos.</p>'}<p class="hint">Saldo pessoal = compras para uso pessoal − gastos da categoria "Pessoal" pagos pelo viajante.</p></section>`;
+}
+
+function secPanorama(X) {
+  const ref = S.execDate; const o = {};
+  const g = (m) => o[m] = o[m] || { orc: 0, gasto: 0, fut: 0, caixa: 0, cat: {} };
+  const gc = (m, c) => { g(m); o[m].cat[c] = o[m].cat[c] || { plan: 0, real: 0, fut: 0 }; return o[m].cat[c]; };
+  X.days.forEach(d => X.dayPlan(d).forEach(p => { g(p.cur).orc += p.tot; if (d <= ref) gc(p.cur, p.cat).plan += p.tot; }));
+  X.days.forEach(d => { if (d > ref) X.dayPlan(d).forEach(p => { o[p.cur].fut += p.tot; gc(p.cur, p.cat).fut += p.tot; }); else if (d === ref) X.dayPlan(d, true).forEach(p => { o[p.cur].fut += p.tot; gc(p.cur, p.cat).fut += p.tot; }); });
+  X.actuals.filter(a => a.fase !== 'pre' && a.cat !== 'Pessoal' && a.data <= ref).forEach(a => { g(a.cur).gasto += a.tot; gc(a.cur, a.cat).real += a.tot; });
+  S.d.Compras.filter(c => c.destino !== 'pessoal').forEach(c => g(c.moeda).caixa += num(c.valor));
+  X.actuals.filter(a => a.cat !== 'Pessoal' && X.mods.includes(a.pagto)).forEach(a => g(a.cur).caixa -= a.tot);
+  const rows = Object.entries(o).map(([m, v]) => { const proj = v.gasto + v.fut; return `<tr><td><b>${m}</b></td><td class="n">${money(v.orc, m)}</td><td class="n">${money(v.gasto, m)}</td><td class="n">${money(v.fut, m)}</td><td class="n">${money(proj, m)}</td><td class="n">${sig(v.orc - proj, m)}</td><td class="n">${money(v.caixa, m)}</td><td class="n">${sig(v.caixa - v.fut, m)}</td></tr>`; }).join('');
+  const crows = Object.entries(o).flatMap(([m, v]) => Object.entries(v.cat).map(([c, x]) => `<tr><td>${m}</td><td>${c}</td><td class="n">${money(x.plan, m)}</td><td class="n">${money(x.real, m)}</td><td class="n">${sig(x.plan - x.real, m)}</td><td>${x.plan - x.real >= 0 ? '<span class="pos">superávit</span>' : '<span class="neg">déficit</span>'}</td></tr>`)).join('');
+  return `<section class="card"><h3>${ic('trend')}Panorama de ${fmtD(ref)} até o fim da viagem</h3><div class="tw"><table><thead><tr><th>Moeda</th><th class="n">Orçamento (programação)</th><th class="n">Já gasto</th><th class="n">Ainda planejado</th><th class="n">Projeção final</th><th class="n">Restará/faltará no orçamento</th><th class="n">Em caixa (grupo)</th><th class="n">Caixa após planejado</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="mut">Sem eventos programados.</td></tr>'}</tbody></table></div>
+   <h4>Por categoria até ${fmtD(ref)}</h4><div class="tw"><table><thead><tr><th>Moeda</th><th>Categoria</th><th class="n">Planejado</th><th class="n">Gasto</th><th class="n">Diferença</th><th>Situação</th></tr></thead><tbody>${crows}</tbody></table></div>
+   <p class="hint">Desconsidera gastos pessoais. "Em caixa" = moeda comprada para o grupo − gastos do grupo pagos em espécie/cartões de débito.</p></section>`;
+}
+
+/* ======================= 4. RELATÓRIO FINAL ======================= */
+function realPorCat(X) { const r = {}; CATS.forEach(c => r[c] = 0); X.actuals.forEach(a => { if (r[a.cat] != null) r[a.cat] += X.aBRL(a); }); return r; }
+function computeResumo(X) {
+  const r = realPorCat(X), D = X.days.length || 1, Pn = X.P.length || 1, tot = sum(CATS, c => r[c]);
+  return { viagemId: X.trip.id, nome: X.trip.nome, dataInicio: X.days[0] || X.trip.dataInicio, dias: D, pessoas: Pn, planBRL: X.totalBRL, realBRL: tot,
+    realTransp: r.Transporte, realHosp: r.Hospedagem, realAlim: r['Alimentação'], realTur: r.Turismo,
+    ppDiaTransp: r.Transporte / (D * Pn), ppDiaAlim: r['Alimentação'] / (D * Pn), ppDiaTur: r.Turismo / (D * Pn), ppTotal: tot / Pn };
+}
+function computeHistorico(X) {
+  const out = [];
+  X.cs.forEach(c => {
+    const ds = X.days.filter(d => X.cityOf(d) === c); if (!ds.length) return;
+    CATS_DIA.forEach(cat => {
+      const L = X.actuals.filter(a => (a.fase !== 'pre' || a.ev) && a.cat === cat && ds.includes(a.data));
+      const usd = sum(L, a => X.aUSD(a)); if (usd <= 0) return;
+      const local = sum(L, a => a.cur === c.moeda ? a.tot : fromUSD(X.aUSD(a), c.moeda));
+      const den = ds.length * (X.P.length || 1);
+      out.push({ dataInicio: X.days[0], cidade: c.nome, pais: c.pais, moeda: c.moeda, categoria: cat, dias: ds.length, pessoas: X.P.length || 1, totalLocal: local.toFixed(2), totalUSD: usd.toFixed(2), diaPPLocal: (local / den).toFixed(2), diaPPUSD: (usd / den).toFixed(2) });
+    });
+  });
+  return out;
+}
+function slope(ys) { const n = ys.length; if (n < 2) return 0; const xm = (n - 1) / 2, ym = sum(ys) / n; let a = 0, b = 0; ys.forEach((y, i) => { a += (i - xm) * (y - ym); b += (i - xm) ** 2; }); return b ? a / b : 0; }
+
+function vRel(X) {
+  const real = realPorCat(X), totR = sum(CATS, c => real[c]);
+  const D = X.days.length || 1, Pn = X.P.length || 1;
+  const aval = (p, r) => !p && !r ? '—' : r > p * 1.05 ? '<span class="neg">subestimado</span>' : r < p * 0.95 ? '<span class="pos">superestimado</span>' : 'na medida';
+  const comp = CATS.map(c => `<tr><td>${c}</td><td class="n">${money(X.catBRL[c])}</td><td class="n">${money(real[c])}</td><td class="n">${sig(X.catBRL[c] - real[c])}</td><td class="n">${X.catBRL[c] ? n2((real[c] / X.catBRL[c] - 1) * 100) + '%' : '—'}</td><td>${aval(X.catBRL[c], real[c])}</td></tr>`).join('');
+  const byCur = {}; X.actuals.forEach(a => { byCur[a.cur] = byCur[a.cur] || {}; byCur[a.cur][a.cat] = (byCur[a.cur][a.cat] || 0) + a.tot; });
+  const cats5 = [...CATS, 'Pessoal'];
+  const curRows = Object.entries(byCur).map(([m, o]) => `<tr><td><b>${m}</b></td>${cats5.map(c => `<td class="n">${o[c] ? money(o[c], m) : '—'}</td>`).join('')}</tr>`).join('');
+  const pes = {}; X.actuals.filter(a => a.cat === 'Pessoal').forEach(a => { const k = a.viajanteId || ''; pes[k] = pes[k] || {}; pes[k][a.cur] = (pes[k][a.cur] || 0) + a.tot; });
+  const pesRows = Object.entries(pes).map(([id, o]) => `<tr><td>${esc(id ? X.tname(id) : '(não informado)')}</td><td>${Object.entries(o).map(([m, v]) => `<span class="pill">${money(v, m)}</span>`).join(' ')}</td><td class="n">${money(sum(X.actuals.filter(a => a.cat === 'Pessoal' && (a.viajanteId || '') === id), a => X.aBRL(a)))}</td></tr>`).join('');
+  const daysCur = {}; X.days.forEach(d => { const c = X.cityOf(d); const m = c ? c.moeda : 'BRL'; daysCur[m] = (daysCur[m] || 0) + 1; });
+  const diaRows = CATS_DIA.map(c => `<tr><td>${c}</td><td class="n"><b>${money(real[c] / (D * Pn))}</b></td><td>${Object.entries(byCur).filter(([m, o]) => o[c]).map(([m, o]) => `<span class="pill">${money(o[c] / ((daysCur[m] || D) * Pn), m)}</span>`).join(' ')}</td></tr>`).join('');
+
+  const atual = Object.assign(computeResumo(X), { _atual: true });
+  const serie = [...S.d.resumos.filter(r => r.viagemId !== X.trip.id), atual].sort((a, b) => String(a.dataInicio).localeCompare(String(b.dataInicio)));
+  const met = [['ppTotal', 'Total/pessoa'], ['ppDiaTur', 'Turismo pp/dia'], ['ppDiaAlim', 'Alimentação pp/dia'], ['ppDiaTransp', 'Transporte pp/dia']];
+  const arrow = (v, p) => p == null || !num(p) ? '' : num(v) > num(p) * 1.02 ? ' <span class="neg">▲</span>' : num(v) < num(p) * 0.98 ? ' <span class="pos">▼</span>' : ' <span class="mut">=</span>';
+  const trendRows = serie.map((r, i) => { const p = serie[i - 1]; return `<tr${r._atual ? ' style="background:#f0fdfa"' : ''}><td>${esc(r.nome)}${r._atual ? ' <span class="pill">esta viagem</span>' : ''}</td><td>${fmtD(r.dataInicio)}</td><td class="n">${r.dias}</td><td class="n">${r.pessoas}</td><td class="n">${money(num(r.planBRL))}</td><td class="n">${money(num(r.realBRL))}</td>${met.map(([k]) => `<td class="n">${money(num(r[k]))}${arrow(r[k], p && p[k])}</td>`).join('')}</tr>`; }).join('');
+  const tend = serie.length >= 2 ? met.map(([k, l]) => { const s = slope(serie.map(r => num(r[k]))); const base = sum(serie, r => num(r[k])) / serie.length || 1; const rel = s / base; return `<span class="pill">${l}: ${rel > 0.02 ? '<span class="neg">▲ subindo</span>' : rel < -0.02 ? '<span class="pos">▼ caindo</span>' : 'estável'}</span>`; }).join(' ') : '<span class="mut">Conclua ao menos duas viagens para ver tendências.</span>';
+
+  return `<section class="card"><h3>${ic('checklist')}Planejado × realizado (R$)</h3>
+   <div class="kpis"><div class="kpi"><span>Planejado (R$)</span><b>${money(X.totalBRL)}</b></div><div class="kpi"><span>Realizado (R$)</span><b>${money(totR)}</b></div>
+   <div class="kpi"><span>Diferença</span><b>${sig(X.totalBRL - totR)}</b></div><div class="kpi"><span>Real por pessoa pagante</span><b>${money(totR / Pn)}</b></div>${X.ALL ? `<div class="kpi"><span>Pontos ALL planejados</span><b>${n0(X.ALL)}</b></div>` : ''}</div>
+   <div class="tw"><table><thead><tr><th>Categoria</th><th class="n">Planejado</th><th class="n">Realizado</th><th class="n">Planejado − real</th><th class="n">Variação</th><th>Planejamento</th></tr></thead><tbody>${comp}
+   <tr class="tot"><td>Total</td><td class="n">${money(X.totalBRL)}</td><td class="n">${money(totR)}</td><td class="n">${sig(X.totalBRL - totR)}</td><td class="n">${X.totalBRL ? n2((totR / X.totalBRL - 1) * 100) + '%' : '—'}</td><td>${aval(X.totalBRL, totR)}</td></tr></tbody></table></div>
+   <p class="hint">Realizado inclui gastos antecipados (pré-viagem) e os da execução, convertidos pela cotação do dia do registro. Hospedagem paga com pontos ALL não entra em R$.</p></section>
+  <section class="card"><h3>${ic('coin')}Quanto foi gasto em cada moeda</h3><div class="tw"><table><thead><tr><th>Moeda</th>${cats5.map(c => `<th class="n">${c}</th>`).join('')}</tr></thead><tbody>${curRows || '<tr><td colspan="6" class="mut">Sem gastos registrados.</td></tr>'}</tbody></table></div></section>
+  <section class="card"><h3>${ic('calendar')}Média diária por pessoa (${D} dias, ${Pn} pagantes)</h3><div class="tw"><table><thead><tr><th>Categoria</th><th class="n">R$/dia/pessoa</th><th>Na moeda local (dias naquela moeda)</th></tr></thead><tbody>${diaRows}</tbody></table></div></section>
+  <section class="card"><h3>${ic('bag')}Gastos pessoais por viajante</h3><div class="tw"><table><thead><tr><th>Viajante</th><th>Por moeda</th><th class="n">Equivalente R$</th></tr></thead><tbody>${pesRows || '<tr><td colspan="3" class="mut">Nenhum gasto pessoal registrado.</td></tr>'}</tbody></table></div></section>
+  <section class="card"><h3>${ic('trend')}Tendências entre viagens</h3><p>${tend}</p><div class="tw"><table><thead><tr><th>Viagem</th><th>Início</th><th class="n">Dias</th><th class="n">Pessoas</th><th class="n">Planejado</th><th class="n">Realizado</th>${met.map(m => `<th class="n">${m[1]}</th>`).join('')}</tr></thead><tbody>${trendRows}</tbody></table></div>
+   <p class="hint">▲ = mais caro que a viagem anterior; ▼ = mais barato. As médias reais por cidade/país alimentam as sugestões de Alimentação e Turismo nos próximos planejamentos.</p>
+   ${X.trip.status === 'concluida' ? '<p class="pos">✔ Viagem concluída e gravada no histórico.</p><button class="btn" data-act="concluir">Regravar histórico</button>' : '<button class="btn acc" data-act="concluir">✔ Concluir viagem e gravar no histórico</button>'}</section>`;
+}
+
+/* ======================= ARQUIVOS ======================= */
+function vArq(X) {
+  const cityName = id => (X.cs.find(c => c.id === id) || {}).nome || '';
+  const grupos = CATS.map(cat => {
+    const fs = S.d.Arquivos.filter(a => a.categoria === cat);
+    return `<h4>${cat}</h4>${fs.length ? `<div class="tw"><table><tbody>${fs.map(f => `<tr><td><a href="${esc(f.url)}" target="_blank" class="row" style="align-items:center;gap:6px">${ic('file')} ${esc(f.nome)}</a></td><td class="small mut">${esc(cityName(f.cidadeId))}</td><td class="small mut">${fmtD((f.criadoEm || '').slice(0, 10))}</td><td>${del('Arquivos', f.id)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mut small">Nenhum arquivo.</p>'}`;
+  }).join('');
+  return `<section class="card"><h3>${ic('clip')}Enviar arquivo para o Google Drive</h3><div class="row">
+   <label>Categoria<select id="up-cat">${opts(CATS)}</select></label><label>Cidade (opcional)<select id="up-cid"><option value="">—</option>${opts(X.cs.map(c => [c.id, c.nome]))}</select></label>
+   <button class="btn pri" data-act="attachForm">Escolher arquivo(s) e enviar</button></div>
+   <p class="hint">Salvo em: App Puxa Malinha › ${esc(X.trip.nome)} › Categoria › Cidade. Vouchers, cartões de embarque, reservas, seguros…</p></section>
+   <section class="card"><h3>${ic('folder')}Arquivos da viagem</h3>${grupos}</section>`;
+}
+
+/* =====================================================================
+   AÇÕES
+   ===================================================================== */
+let pendingUp = null;
+const ACT = {
+  async login() {
+    const email = $('#lg-email').value.trim().toLowerCase(), senha = $('#lg-pw').value;
+    if (!email || !senha) return toast('Informe e-mail e senha.', 'err');
+    const lembrar = !!($('#lg-lembrar') && $('#lg-lembrar').checked);
+    try { const r = await call('login', { email, senha, lembrar }); S.token = r.token; S.email = r.email; S.mustChange = r.mustChange; store(); await carregarHome(); if (S.mustChange) { S.modal = 'settings'; render(); } } catch (e) { }
+  },
+  logout() { sair(false); },
+  settings() { S.modal = 'settings'; render(); },
+  closeModal() { if (S.modal === 'settings' && S.mustChange) return toast('Troque a senha padrão antes de continuar.', 'warn'); S.modal = null; render(); },
+  newTripForm() { S.modal = 'newTrip'; render(); setTimeout(() => { const i = $('#nv-nome'); if (i) i.focus(); }, 30); },
+  navFin() { if (S.view !== 'trip') return toast('Abra uma viagem para ver as finanças.', 'warn'); ACT.tab({ tab: 'rel' }); },
+  navArq() { if (S.view !== 'trip') return toast('Abra uma viagem para ver os arquivos.', 'warn'); ACT.tab({ tab: 'arq' }); },
+  cover(ds) { escolherCapa(ds.id); },
+  async chPw() {
+    const a = $('#pw-a').value, n = $('#pw-n').value, c = $('#pw-c').value;
+    if (n !== c) return toast('A confirmação não confere.', 'err');
+    try { await call('changePassword', { atual: a, nova: n }); S.mustChange = false; S.modal = null; toast('Senha alterada!'); render(); } catch (e) { }
+  },
+  addInst() { const r = { id: uid(), dono: '', nome: 'Nova instituição' }; S.insts.push(r); persist('Instituicoes', r); render(); },
+  async home() { gravarResumo(); S.view = 'home'; S.d = null; render(); await aguardarGravacoes(); carregarHome().catch(() => { }); },
+  config() { S.cfgDe = S.view; S.view = 'config'; S.modal = null; render(); window.scrollTo(0, 0); },
+  cfgBack() { S.view = S.cfgDe === 'trip' && S.d ? 'trip' : 'home'; render(); window.scrollTo(0, 0); },
+  cfgReset() { if (!confirm('Restaurar os valores padrão das Configurações?')) return; S.cfg = Object.assign({}, CFG_PADRAO); salvarCfg(); render(); },
+  fold(ds) { const k = ds.key; if (ABERTOS.has(k)) ABERTOS.delete(k); else ABERTOS.add(k); try { localStorage.setItem('pm_abertos', JSON.stringify([...ABERTOS])); } catch (e) { } render(); },
+  evOpen(ds) { S.evOpen[ds.id] = Date.now(); render(); },
+  evClose(ds) { delete S.evOpen[ds.id]; render(); },
+  tp(ds) { S.tp = S.tp && S.tp.key === ds.key ? null : { key: ds.key, h: null }; render(); },
+  tpH(ds) { if (!S.tp) return; S.tp.h = String(ds.v).padStart(2, '0'); render(); },
+  tpM(ds) {
+    if (!S.tp) return; const k = S.tp.key, hora = S.tp.h + ':' + String(ds.v).padStart(2, '0'); S.tp = null;
+    const dIn = document.querySelector(`[data-k="${CSS.escape(k + '|d')}"]`); gravarDT(k, dIn ? dIn.value : '', hora, false); render();
+  },
+  open(ds) { abrirViagem(ds.id); },
+  async newTrip() {
+    const nome = $('#nv-nome').value.trim(); if (!nome) return toast('Dê um nome à viagem.', 'err');
+    try { const r = await call('createTrip', { nome, origem: $('#nv-origem').value.trim(), dataInicio: $('#nv-data').value }); S.modal = null; S.trips.unshift(r); toast('Viagem criada e pastas no Drive prontas!'); abrirViagem(r.id); } catch (e) { }
+  },
+  async delTrip() {
+    if (!confirm(`Excluir a viagem "${S.d.trip.nome}" e todos os seus registros? (A pasta e os arquivos no Drive serão mantidos.)`)) return;
+    try { const id = S.d.trip.id; await aguardarGravacoes(); await call('deleteTrip', { viagemId: id }); toast('Viagem excluída.'); ACT.home(); } catch (e) { }
+  },
+  tab(ds) {
+    S.tab = ds.tab; render();
+    const st = document.querySelector('.triphead ~ .stage-strip'); const y = st ? Math.max(0, st.getBoundingClientRect().top + window.scrollY - 76) : 0;
+    if (window.scrollY > y) window.scrollTo(0, y);
+  },
+  async refreshRates() { try { const r = await call('rates', { force: true }); S.rates = r.moedas; S.ratesInfo = r; toast('Cotações atualizadas (' + r.fonte + ').'); render(); } catch (e) { } },
+  add(ds) {
+    const t = ds.t, L = S.d[t];
+    const ord = String(L.length ? Math.max(...L.map(r => num(r.ordem))) + 1 : 1);
+    const def = { Cidades: { ordem: ord, noites: '1', hospTipo: 'Hotel', hospPagto: 'dinheiro', hospModo: 'total', hospRateio: 'pagantes' }, Trechos: { ordem: ord, modal: 'Aéreo', rateio: 'pp', moeda: 'BRL' } }[t] || {};
+    newRow(t, def);
+  },
+  del(ds) {
+    if (!confirm('Excluir este item?')) return;
+    const t = ds.t, id = ds.id;
+    if (t === 'Instituicoes') S.insts = S.insts.filter(r => r.id !== id); else S.d[t] = S.d[t].filter(r => r.id !== id);
+    removerRegistro(t, id); render();
+  },
+  mv(ds) {
+    const L = [...S.d.Cidades].sort(byOrd); L.forEach((c, i) => c.ordem = String(i + 1));
+    const i = L.findIndex(c => c.id === ds.id), j = i + num(ds.dir);
+    if (j < 0 || j >= L.length) return;
+    [L[i].ordem, L[j].ordem] = [L[j].ordem, L[i].ordem];
+    L.forEach(c => persist('Cidades', c)); render();
+  },
+  genTrechos() {
+    const X = S.X; if (S.d.Trechos.length && !confirm('Já existem trechos. Adicionar os trechos do roteiro mesmo assim?')) return;
+    let prev = S.d.trip.origem || 'Origem'; let o = S.d.Trechos.length;
+    X.cs.forEach(c => { newRow('Trechos', { ordem: String(++o), de: prev, paraCidadeId: c.id, modal: 'Aéreo', rateio: 'pp', moeda: 'BRL' }, true); prev = c.nome; });
+    newRow('Trechos', { ordem: String(++o), de: prev, paraCidadeId: 'RETORNO', modal: 'Aéreo', rateio: 'pp', moeda: 'BRL' }, true);
+    render();
+  },
+  useSug(ds) { const r = S.d.Cidades.find(c => c.id === ds.id); r[ds.f] = ds.v; persist('Cidades', r); render(); },
+  regGasto(ds) {
+    const it = S.X.items.find(i => i.ref === ds.id && (ds.kind === 'trecho' ? i.cat === 'Transporte' : i.cat === 'Hospedagem'));
+    if (!it) return;
+    newRow('Gastos', Object.assign({ fase: 'pre', data: today(), categoria: it.cat, descricao: it.desc, valor: it.totalOrig.toFixed(2), moeda: it.moeda, pagto: 'Cred', viajanteId: it.pagador }, cotDe(it.moeda)), true);
+    render();
+    toast('Registrado em Preparativos › Gastos antecipados. Ajuste o valor real se necessário.');
+  },
+  addCompra() { const m = S.X.levarMoedas[0] || 'USD'; const r = rate(m); newRow('Compras', { data: today(), moeda: m, modalidade: 'Espécie', destino: 'grupo', cotBRL: r ? r.brl.toFixed(4) : '', viajanteId: (S.d.Viajantes[0] || {}).id || '' }); },
+  addGasto(ds) {
+    const pre = ds.fase === 'pre'; const date = pre ? today() : S.execDate; const c = S.X.cityOf(date);
+    const moeda = pre ? 'BRL' : (c ? c.moeda : 'BRL');
+    newRow('Gastos', Object.assign({ fase: ds.fase, data: date, categoria: ds.cat || (pre ? 'Transporte' : 'Alimentação'), moeda, pagto: pre ? 'Cred' : (S.X.mods[1] || 'Espécie'), viajanteId: (S.d.Viajantes[0] || {}).id || '' }, cotDe(moeda)), true);
+    render();
+  },
+  addEvento(ds) { const r = newRow('Eventos', { data: ds.d, categoria: 'Turismo', modoPlan: 'pp' }, true); if (S.tab === 'exec') S.evOpen[r.id] = Date.now(); render(); },
+  pickDay(ds) { S[ds.key] = ds.d; render(); },
+  confirmReal(ds) {
+    const e = S.d.Eventos.find(x => x.id === ds.id); const p = S.X.evPlan(e);
+    e.valorReal = p.tot.toFixed(2); e.moedaReal = p.cur; if (!e.pagtoReal) e.pagtoReal = e.pagtoPlan || ''; if (!e.viajanteId) e.viajanteId = (S.d.Viajantes[0] || {}).id || '';
+    setCot(e, p.cur); persist('Eventos', e); render();
+  },
+  attach(ds) { pendingUp = { categoria: ds.cat || 'Turismo', cidadeId: ds.cid || '', refTipo: ds.rt || '', refId: ds.rid || '' }; const i = $('#file-in'); i.value = ''; i.click(); },
+  attachForm() { ACT.attach({ cat: $('#up-cat').value, cid: $('#up-cid').value }); },
+  async concluir() {
+    const X = C();
+    if (!confirm('Concluir a viagem? Os gastos reais serão gravados no histórico e usados para sugerir valores em viagens futuras.')) return;
+    try {
+      if (!X.trip.fatores) { fotografarFatores(X.trip); persist('Viagens', X.trip); }
+      gravarResumo(); await aguardarGravacoes();
+      const r = await call('conclude', { viagemId: X.trip.id, historico: computeHistorico(X), resumo: computeResumo(X) });
+      S.d.trip = r.trip; S.d.historico = r.historico; S.d.resumos = r.resumos; S.tab = 'rel'; toast('Viagem concluída e gravada no histórico!'); render();
+    } catch (e) { }
+  }
+};
+
+/* ---------------- eventos globais ---------------- */
+document.addEventListener('click', e => {
+  if (S.tp && !e.target.closest('.tpop') && !e.target.closest('.tpb')) { S.tp = null; render(); }
+  const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset, b, e); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  if (S.view === 'login') ACT.login(); else if (S.modal === 'newTrip') ACT.newTrip();
+});
+document.addEventListener('change', e => {
+  const el = e.target, ds = el.dataset;
+  if (el.id === 'file-in') return enviarArquivos(el);
+  if (el.id === 'home-filter') { S.homeFilter = el.value; return render(); }
+  if (el.id === 'trip-switch') return aguardarGravacoes().then(() => abrirViagem(el.value));
+  if (ds.dt) {
+    const k = ds.dt, dIn = document.querySelector(`[data-k="${CSS.escape(k + '|d')}"]`), tIn = document.querySelector(`[data-k="${CSS.escape(k + '|t')}"]`);
+    const h = normHora(tIn ? tIn.value : '');
+    if (h && tIn) tIn.value = h;
+    return gravarDT(k, dIn ? dIn.value : '', h, ds.part === 'd');
+  }
+  if (ds.t) return onField(el);
+  if (ds.cfg) { S.cfg = Object.assign({}, CFG_PADRAO, S.cfg || {}); S.cfg[ds.cfg] = el.value === '' ? CFG_PADRAO[ds.cfg] : Math.max(0, num(el.value)); salvarCfg(); return scheduleRender(); }
+  if (ds.pago) {
+    const e2 = S.d.Eventos.find(x => x.id === ds.pago); if (!e2) return;
+    if (el.checked && !has(e2.valorPlan)) { el.checked = false; return toast('Informe o valor planejado do evento antes de marcar como já pago.', 'warn'); }
+    e2.pagoAntes = el.checked ? '1' : ''; if (!el.checked) e2.confirmado = '';
+    persist('Eventos', e2); return scheduleRender();
+  }
+  if (ds.conf) {
+    const e2 = S.d.Eventos.find(x => x.id === ds.conf); if (!e2) return; const p = S.X.evPlan(e2);
+    if (el.checked) { e2.valorReal = p.tot.toFixed(2); e2.moedaReal = p.cur; e2.confirmado = '1'; setCot(e2, p.cur); }
+    else { e2.confirmado = ''; e2.valorReal = ''; e2.moedaReal = ''; e2.cotBRL = ''; e2.cotUSD = ''; }
+    persist('Eventos', e2); return scheduleRender();
+  }
+  if (ds.pag != null) { const p = J(S.d.trip.pagadores, {}); p[ds.pag] = el.value; S.d.trip.pagadores = JSON.stringify(p); persist('Viagens', S.d.trip); return scheduleRender(); }
+  if (ds.inst != null) { let l = J(S.d.trip.instituicoes, []); l = el.checked ? [...new Set([...l, ds.inst])] : l.filter(x => x !== ds.inst); S.d.trip.instituicoes = JSON.stringify(l); persist('Viagens', S.d.trip); return scheduleRender(); }
+  if (ds.aloc) {
+    const m = ds.aloc, mod = ds.mod;
+    let row = S.d.Alocacao.find(a => a.moeda === m); if (!row) row = newRow('Alocacao', { moeda: m, dados: '{}' }, true);
+    const d = J(row.dados, {}); let v = Math.max(0, num(el.value));
+    const outros = sum(Object.keys(d).filter(k => k !== mod && S.X.mods.includes(k)), k => num(d[k]));
+    if (v > 100 - outros + 1e-9) { v = Math.max(0, 100 - outros); toast(`Limitado a ${n2(v)}% — a soma deve ser 100%.`, 'warn'); }
+    d[mod] = el.value === '' ? '' : String(+v.toFixed(4)); row.dados = JSON.stringify(d); persist('Alocacao', row); return scheduleRender();
+  }
+  if (ds.levar) {
+    const [vid, m] = ds.levar.split('|');
+    let row = S.d.Levar.find(l => l.viajanteId === vid && l.moeda === m);
+    if (!row) row = newRow('Levar', { viajanteId: vid, moeda: m, valor: el.value }, true); else { row.valor = el.value; persist('Levar', row); }
+    return scheduleRender();
+  }
+});
+
+function lerB64(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); }); }
+async function enviarArquivos(inp) {
+  const files = [...inp.files]; if (!files.length || !pendingUp) return;
+  for (const f of files) {
+    if (f.size > 45 * 1024 * 1024) { toast(`"${f.name}" passa de 45 MB.`, 'err'); continue; }
+    try { const b64 = await lerB64(f); const r = await call('upload', Object.assign({ viagemId: S.d.trip.id, nome: f.name, mime: f.type || 'application/octet-stream', base64: b64 }, pendingUp)); S.d.Arquivos.push(r); toast('Salvo no Drive: ' + f.name); } catch (e) { }
+  }
+  render();
+}
+
+/* ---------------- navegação ---------------- */
+async function carregarHome() {
+  const r = await call('listTrips'); S.trips = r.trips; S.insts = r.instituicoes; S.mustChange = r.mustChange; if (r.cfg) S.cfg = r.cfg;
+  S.view = 'home'; if (S.mustChange) S.modal = 'settings'; render();
+}
+async function abrirViagem(id) {
+  try {
+    const r = await call('bundle', { viagemId: id });
+    S.d = r; S.insts = r.instituicoes; S.rates = (r.rates && r.rates.moedas) || {}; S.ratesInfo = r.rates; if (r.cfg) S.cfg = r.cfg; S.evOpen = {};
+    S.tab = { planejamento: 'plan', preparativos: 'prep', execucao: 'exec', concluida: 'rel' }[r.trip.status] || 'plan';
+    S.progDate = null; S.execDate = null; S.view = 'trip'; render(); window.scrollTo(0, 0);
+  } catch (e) { }
+}
+async function sair(silencioso) {
+  if (!silencioso && S.token) { await aguardarGravacoes(); google.script.run.api(S.token, 'logout', {}); }
+  S.token = null; S.email = null; S.d = null; S.modal = null; S.view = 'login'; store(); render();
+}
+
+let cfgTimer = null;
+function salvarCfg() { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => { call('saveCfg', { cfg: S.cfg }).then(r => { S.cfg = r; toast('Configurações salvas.'); }).catch(() => { }); }, 700); }
+
+// detalhes de evento abertos na execução se fecham sozinhos 10 minutos depois de abertos
+// (se a pessoa estiver digitando naquele evento, espera ela sair do campo)
+setInterval(() => {
+  let mudou = false; const agora = Date.now();
+  Object.keys(S.evOpen).forEach(id => {
+    if (agora - S.evOpen[id] < 600000) return;
+    const bl = document.querySelector(`[data-ev="${CSS.escape(id)}"]`), a = document.activeElement;
+    if (bl && a && bl.contains(a) && a.tagName !== 'BUTTON') return;
+    delete S.evOpen[id]; mudou = true;
+  });
+  if (mudou && S.view === 'trip') render();
+}, 15000);
+
+/* ---------------- início ---------------- */
+(async function init() {
+  try { const s = J(localStorage.getItem('pm_tok'), null); if (s) { S.token = s.t; S.email = s.e; } } catch (e) { }
+  if (S.token) {
+    S.boot = true;
+    try { await carregarHome(); S.boot = false; return; }
+    catch (e) {
+      S.boot = false; const m = (e && e.message) || String(e);
+      // servidor mudo ou sem internet: mantém a sessão e mostra a orientação (não desconecta a pessoa)
+      if (/não respondeu|sem conexão|falar com o servidor/i.test(m) || !navigator.onLine) { if (window.pmFalhaBoot) return pmFalhaBoot(m); }
+      S.token = null; store();
+    }
+  }
+  try { S.view = 'login'; render(); } catch (e) { if (window.pmFalhaBoot) pmFalhaBoot(e.message); }
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+  window.addEventListener('offline', function () { var t = document.getElementById('toast'); if (t) { var d = document.createElement('div'); d.className = 'warn'; d.textContent = 'Sem internet: as alterações não serão gravadas até a conexão voltar.'; t.appendChild(d); setTimeout(function () { d.remove(); }, 6000); } });
+</script>
+</body>
+</html>
