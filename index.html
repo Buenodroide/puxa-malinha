@@ -24,6 +24,13 @@
      ===================================================================== */
   const API_URL = 'https://script.google.com/macros/s/AKfycbwGVJOQnrBo_iG6TBDtjSDGJP_Hfy6LB1nOVQ1binYfwRPMkuVQ6Q6HIAhBBRjajqOeZA/exec';
 
+  /* Botão "Instalar app": só nesta versão (GitHub). O Android/Chrome avisa que o app pode ser
+     instalado (beforeinstallprompt); guardamos o aviso para abrir a janela de instalação no toque. */
+  window.PM_PWA = true; window.PM_INSTALL = null; window.PM_INSTALADO = false;
+  function pmRedesenharLogin() { try { if (typeof render === 'function' && S.view === 'login') render(); } catch (e) { } }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.PM_INSTALL = e; pmRedesenharLogin(); });
+  window.addEventListener('appinstalled', function () { window.PM_INSTALL = null; window.PM_INSTALADO = true; pmRedesenharLogin(); });
+
   /* Ponte: o app foi escrito para rodar dentro do Apps Script (google.script.run).
      Aqui, fora dele, cada chamada vira um envio ao Apps Script (doPost), como no Bue Calendar. */
   window.google = { script: { get run() {
@@ -324,6 +331,10 @@ tr.evpre td{background:#F3FAF5}
 .faixa.off{background:#FEF3C7;color:#78350F;border-bottom:1px solid #FCD34D}
 .faixa.env{background:var(--light);color:var(--navy);border-bottom:1px solid #B6D9E5}
 @media(max-width:650px){.faixa{top:63px;padding:9px 14px;font-size:12px}}
+
+/* ===== botão Instalar app (tela de entrada) ===== */
+.login .btn.instalar{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px #B6D9E5;margin-top:10px}
+ol.passos{padding-left:20px;line-height:1.7;margin:6px 0 10px}ol.passos .ico{width:18px;height:18px;vertical-align:-3px}
 </style>
   <script>
   /* Guarda de inicialização: se o app não conseguir abrir, mostra o motivo em vez de ficar
@@ -977,6 +988,8 @@ const ICONS = {
   up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   cloudOff: '<path d="M3 3l18 18M8.5 7.2A6 6 0 0 1 18 12h.5a3.5 3.5 0 0 1 2.2 6.2M17 19H7a4 4 0 0 1-1.1-7.8"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',
+  share: '<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
   bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3m8-3v3M8 14.5h.01M16 14.5h.01"/>'
 };
 function ic(n, color) { return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="${color || 'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.pin}</svg>`; }
@@ -1083,8 +1096,20 @@ function vLogin() {
   <label>Senha<input id="lg-pw" type="password" autocomplete="current-password"></label>
   <label class="chk lembrar"><input type="checkbox" id="lg-lembrar"> Manter conectado por 50 dias</label>
   <button class="btn pri full" data-act="login">Entrar ${ic('arrow')}</button>
-  <p class="hint">Primeiro acesso: use a senha padrão <b>123456</b>. Depois troque-a em Perfil.</p></div></div>`;
+  <p class="hint">Primeiro acesso: use a senha padrão <b>123456</b>. Depois troque-a em Perfil.</p>
+  ${podeInstalar() ? `<button class="btn full instalar" data-act="instalar">${ic('download')} Instalar app</button>` : ''}</div></div>`;
 }
+
+/* ---------- instalar o app (só na versão do GitHub, em celular/tablet, se ainda não instalado) ---------- */
+function ehMovel() {
+  const ua = navigator.userAgent || '';
+  return /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS se apresenta como Mac
+}
+function jaInstalado() {
+  try { return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; }
+}
+function podeInstalar() { return !!window.PM_PWA && !window.PM_INSTALADO && ehMovel() && !jaInstalado(); }
+const ehIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
 
 /* ---------- início ---------- */
 function vHome() {
@@ -1112,6 +1137,17 @@ function vHome() {
 
 /* ---------- janelas ---------- */
 function vModal() {
+  if (S.modal === 'instalar') {
+    const ios = ehIOS(), naoSafari = ios && /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent || '');
+    const passos = ios
+      ? [`Toque no botão <b>Compartilhar</b> ${ic('share')} ${naoSafari ? '(no Chrome do iPhone ele fica na barra de endereço)' : 'na barra de baixo do Safari'}.`,
+         'Role as opções e toque em <b>Adicionar à Tela de Início</b>.', 'Confirme em <b>Adicionar</b>. O ícone da malinha aparece na tela inicial.']
+      : ['Toque no menu <b>⋮</b> do navegador, no canto superior direito.', 'Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).', 'Confirme em <b>Instalar</b>. O ícone da malinha aparece na tela inicial.'];
+    return `<div class="ov"><div class="card modal"><h3>${ic('download')} Instalar o Puxa Malinha</h3>
+     <ol class="passos">${passos.map(x => `<li>${x}</li>`).join('')}</ol>
+     <p class="hint">Instalado, o app abre em tela cheia pelo ícone e funciona sem internet com os dados guardados no aparelho.</p>
+     <div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="closeModal">Entendi</button></div></div></div>`;
+  }
   if (S.modal === 'newTrip') return `<div class="ov"><div class="card modal"><div class="eyebrow mut">Nova viagem</div><h2>Vamos planejar sua próxima aventura?</h2>
     <p class="mut small">Comece pelo essencial. Roteiro, viajantes e custos vêm depois.</p>
     <label>Nome da viagem<input id="nv-nome" placeholder="Ex.: Europa 2027"></label>
@@ -1606,6 +1642,15 @@ const ACT = {
   },
   addInst() { const r = { id: uid(), dono: '', nome: 'Nova instituição' }; S.insts.push(r); persist('Instituicoes', r); render(); },
   async home() { gravarResumo(); S.view = 'home'; S.d = null; render(); await aguardarGravacoes(); carregarHome().catch(() => { }); },
+  async instalar() {
+    const ev = window.PM_INSTALL;
+    if (ev && ev.prompt) {   // Android/Chrome: janela de instalação do próprio sistema
+      try { ev.prompt(); const r = await ev.userChoice; window.PM_INSTALL = null; if (r && r.outcome === 'accepted') { window.PM_INSTALADO = true; toast('Instalando o Puxa Malinha…'); render(); } }
+      catch (e) { S.modal = 'instalar'; render(); }
+      return;
+    }
+    S.modal = 'instalar'; render();   // iPhone/iPad (e navegadores sem a janela automática): passo a passo
+  },
   config() { S.cfgDe = S.view; S.view = 'config'; S.modal = null; render(); window.scrollTo(0, 0); },
   cfgBack() { S.view = S.cfgDe === 'trip' && S.d ? 'trip' : 'home'; render(); window.scrollTo(0, 0); },
   cfgReset() { if (!confirm('Restaurar os valores padrão das Configurações?')) return; S.cfg = Object.assign({}, CFG_PADRAO); salvarCfg(); render(); },
