@@ -41,13 +41,23 @@
       api: function () {
         const args = Array.prototype.slice.call(arguments);
         if (!navigator.onLine) { setTimeout(function () { falha(new Error('Sem conexão com a internet.')); }, 0); return; }
+        const AJUDA = ' Confira no Apps Script: Implantar › Gerenciar implantações › lápis › "Quem pode acessar: Qualquer pessoa" e "Versão: Nova versão" (com o Code.gs 0.8 ou mais novo).';
         fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'api', args: args }) })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+          .then(function (r) {
+            if (!r.ok) throw Object.assign(new Error('O servidor do app (Apps Script) respondeu com erro HTTP ' + r.status + '.' + AJUDA), { cfg: true });
+            return r.text();
+          }, function (e) {
+            // a chamada nem chegou a ter resposta: sem internet OU o Google recusou (implantação não pública)
+            throw new Error(navigator.onLine
+              ? 'Não consegui acessar o servidor do app (' + (e && e.message || 'falha de conexão') + '). Se a internet está funcionando, a implantação do Apps Script não está liberada para o app.' + AJUDA
+              : 'Sem conexão com a internet.');
+          })
           .then(function (t) {
-            let j; try { j = JSON.parse(t); } catch (e) { throw new Error('resposta inesperada do servidor. Confira se a implantação está com acesso "Qualquer pessoa" e se foi publicada uma Nova versão.'); }
+            let j; try { j = JSON.parse(t); }
+            catch (e) { throw Object.assign(new Error('O Apps Script respondeu com uma página em vez de dados: o Code.gs com o canal do app (doPost) ainda não está publicado.' + AJUDA), { cfg: true }); }
             if (j && j.ok) ok(j.r); else falha(new Error((j && j.erro) || 'Erro no servidor.'));
           })
-          .catch(function (e) { falha(new Error(navigator.onLine ? 'Não consegui falar com o servidor: ' + e.message : 'Sem conexão com a internet.')); });
+          .catch(function (e) { falha(e); });
       }
     };
     return o;
@@ -348,7 +358,7 @@ ol.passos{padding-left:20px;line-height:1.7;margin:6px 0 10px}ol.passos .ico{wid
     var el = document.getElementById('app'); if (!el) return;
     var bz = document.getElementById('busy'); if (bz) bz.style.display = 'none';
     var det = (motivo ? [motivo] : []).concat(PM_BOOT.erros).filter(Boolean);
-    if (!navigator.onLine || /sem conex|failed to fetch|load failed|networkerror|falar com o servidor/i.test(det.join(' '))) { el.innerHTML = '<div class="login"><div class="card"><h2>Sem conexão com a internet</h2><p class="mut">O Puxa Malinha precisa de internet para ler e gravar na planilha. Seus dados estão seguros: assim que a conexão voltar, toque em Tentar de novo.</p><button class="btn pri full" onclick="location.reload()">Tentar de novo</button></div></div>'; return; }
+    if (!navigator.onLine || /sem conex/i.test(det.join(' '))) { el.innerHTML = '<div class="login"><div class="card"><h2>Sem conexão com a internet</h2><p class="mut">O Puxa Malinha precisa de internet para ler e gravar na planilha. Seus dados estão seguros: assim que a conexão voltar, toque em Tentar de novo.</p><button class="btn pri full" onclick="location.reload()">Tentar de novo</button></div></div>'; return; }
     el.innerHTML = '<div class="login"><div class="card"><h2>Não consegui abrir o app</h2>' +
       (PM_BOOT.erros.length
         ? '<p class="mut small">Ocorreu um erro no código do app neste navegador. Confira se o arquivo <b>Index</b> foi colado por inteiro no Apps Script e se foi publicada uma <b>Nova versão</b>. Abra também o link do app com <b>?teste=1</b> no final. Envie o detalhe técnico abaixo para correção.</p>'
@@ -434,7 +444,7 @@ function cfgEf() {
 function fotografarFatores(t) { t.fatores = JSON.stringify(Object.assign({}, CFG_PADRAO, S.cfg || {})); }
 let busy = 0;
 function setBusy(n) { busy = Math.max(0, busy + n); const b = $('#busy'); if (b) b.style.display = busy > 0 ? 'block' : 'none'; }
-function toast(msg, kind) { const t = $('#toast'); const d = document.createElement('div'); d.className = kind || ''; d.textContent = msg; t.appendChild(d); setTimeout(() => d.remove(), kind === 'err' ? 6000 : 3500); }
+function toast(msg, kind) { const t = $('#toast'); const d = document.createElement('div'); d.className = kind || ''; d.textContent = msg; t.appendChild(d); setTimeout(() => d.remove(), Math.max(kind === 'err' ? 6000 : 3500, String(msg).length * 70)); }
 function store() { try { if (S.token) localStorage.setItem('pm_tok', JSON.stringify({ t: S.token, e: S.email })); else localStorage.removeItem('pm_tok'); } catch (e) { } }
 
 const ehBloqueio = m => /OCUPADO|bloqueio|lock timeout|timed out waiting for lock/i.test(m || '');
@@ -465,7 +475,11 @@ function callUma(acao, p, vaiRepetir, opt) {
         const m = (e && e.message) || String(e);
         if (m.indexOf('SESSAO_EXPIRADA') >= 0) { if (!S.boot && S.view !== 'login') { toast('Sessão expirada. Entre novamente.', 'err'); sair(true); } }
         else if (ehBloqueio(m)) { if (!vaiRepetir) toast('O servidor está ocupado. Aguarde alguns segundos e repita a última alteração.', 'err'); }
-        else if (ehRede(m)) { if (S.token && !S.boot) ficarOffline(); if (!opt.rede && !S.boot) toast('Sem internet: não foi possível concluir agora.', 'warn'); }
+        else if (ehRede(m)) {
+          if (S.token && !S.boot) ficarOffline();
+          // com internet, a falha vem do servidor (ex.: implantação não liberada): mostra o motivo real
+          if (!opt.rede && !S.boot) { if (navigator.onLine && /acessar o servidor/i.test(m)) toast(m, 'err'); else toast('Sem internet: não foi possível concluir agora.', 'warn'); }
+        }
         else toast(m, 'err');
         rej(e);
       })
@@ -591,7 +605,7 @@ function findRow(t, id) { if (t === 'Viagens') return S.d.trip; return (rowsOf(t
    - A fila é enviada em lotes, na ordem em que as alterações foram feitas.
    - Sem internet: o app trabalha com os dados guardados no aparelho e envia tudo quando a conexão voltar.
    ===================================================================== */
-const ehRede = m => /sem conex|failed to fetch|load failed|networkerror|falar com o servidor|não respondeu|HTTP 0|connection failure|network/i.test(m || '');
+const ehRede = m => /sem conex|failed to fetch|load failed|networkerror|falar com o servidor|acessar o servidor|não respondeu|HTTP 0|connection failure|network/i.test(m || '');
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -695,6 +709,7 @@ function sobreporFila(d) {
 }
 function faixaOff() {
   const n = lerFila().length, alt = n === 1 ? '1 alteração será enviada' : n + ' alterações serão enviadas';
+  if (S.offline && navigator.onLine) return `<div id="faixa" class="faixa off">${ic('cloudOff')}<span><b>Sem conexão com o servidor do app.</b> Verifique a internet; se ela estiver funcionando, confira no Apps Script se a implantação está com "Quem pode acessar: Qualquer pessoa" e publicada como Nova versão. Enquanto isso, você usa os dados guardados neste aparelho${n ? ' e ' + alt + ' quando a conexão voltar' : ''}.</span></div>`;
   if (S.offline) return `<div id="faixa" class="faixa off">${ic('cloudOff')}<span><b>Sem internet.</b> Você está usando os dados guardados neste aparelho. ${n ? alt + ' quando a conexão voltar.' : 'O que você alterar fica guardado e será enviado quando a conexão voltar.'}</span></div>`;
   if (n > 3) return `<div id="faixa" class="faixa env">${ic('refresh')}<span>Enviando ${n} alterações guardadas…</span></div>`;
   return '<div id="faixa"></div>';
