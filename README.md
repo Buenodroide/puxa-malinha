@@ -7,7 +7,7 @@ Planejamento e controle de viagens. Esta pasta é a **versão instalável** (Git
 |---|---|
 | `index.html` | O app (mesma tela da versão do Apps Script) + ponte que envia as chamadas ao Apps Script |
 | `manifest.webmanifest` | Nome, cores e ícones para instalar no celular |
-| `sw.js` | Guarda a tela no aparelho para abrir rápido e permitir a instalação |
+| `sw.js` | Guarda a tela no aparelho para abrir sem internet e permitir a instalação |
 | `icons/` | Ícones do app |
 
 ## Link do servidor
@@ -19,3 +19,6 @@ No início do `index.html` está `const API_URL = '...'`: é o link da implanta�
 
 ## Atualizar a tela
 Ao trocar o `index.html`, aumente a versão em `sw.js` (`puxa-v1` → `puxa-v2`). Assim os celulares recebem a tela nova.
+
+## Sem internet
+O app guarda no aparelho a lista de viagens e cada viagem já aberta. As alterações entram numa fila, também guardada no aparelho, que é enviada ao Apps Script (ação `lote`) quando a conexão volta. Enquanto isso, uma faixa amarela mostra quantas alterações aguardam envio.

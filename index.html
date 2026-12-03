@@ -317,6 +317,13 @@ label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-si
 tr.evpre td{background:#F3FAF5}
 .ev .real label.chk{align-self:center}
 @media(max-width:650px){nav.bottom button{font-size:10px;padding:7px 2px}.dtw{min-width:230px}}
+
+/* ===== v0.8: sem internet ===== */
+.faixa{position:sticky;top:69px;z-index:25;display:flex;gap:10px;align-items:flex-start;padding:10px max(16px,calc((100vw - 1120px)/2));font-size:13px;line-height:1.4}
+.faixa .ico{width:20px;height:20px;flex:none;margin-top:1px}
+.faixa.off{background:#FEF3C7;color:#78350F;border-bottom:1px solid #FCD34D}
+.faixa.env{background:var(--light);color:var(--navy);border-bottom:1px solid #B6D9E5}
+@media(max-width:650px){.faixa{top:63px;padding:9px 14px;font-size:12px}}
 </style>
   <script>
   /* Guarda de inicialização: se o app não conseguir abrir, mostra o motivo em vez de ficar
@@ -420,10 +427,10 @@ function toast(msg, kind) { const t = $('#toast'); const d = document.createElem
 function store() { try { if (S.token) localStorage.setItem('pm_tok', JSON.stringify({ t: S.token, e: S.email })); else localStorage.removeItem('pm_tok'); } catch (e) { } }
 
 const ehBloqueio = m => /OCUPADO|bloqueio|lock timeout|timed out waiting for lock/i.test(m || '');
-async function call(acao, p) {
+async function call(acao, p, opt) {
   // servidor ocupado gravando outras alterações: espera um pouco e tenta de novo, sem incomodar
   for (let i = 0; ; i++) {
-    try { return await callUma(acao, p, i < 5); }
+    try { return await callUma(acao, p, i < 5, opt || {}); }
     catch (e) {
       const m = (e && e.message) || String(e);
       if (i < 5 && ehBloqueio(m)) { await new Promise(r => setTimeout(r, 1200 * (i + 1))); continue; }
@@ -431,21 +438,23 @@ async function call(acao, p) {
     }
   }
 }
-function callUma(acao, p, vaiRepetir) {
+function callUma(acao, p, vaiRepetir, opt) {
+  opt = opt || {};
   setBusy(1);
   return new Promise((res, rej) => {
     // o Apps Script às vezes não responde (ex.: várias contas Google no navegador): não espera para sempre
     let fim = false;
     const lim = acao === 'upload' || acao === 'saveCover' ? 300000 : 45000;
-    const tm = setTimeout(() => { if (fim) return; fim = true; setBusy(-1); const e = new Error('O servidor não respondeu (' + acao + '). Verifique a internet ou se há mais de uma conta Google conectada.'); if (!S.boot) toast(e.message, 'err'); rej(e); }, lim);
+    const tm = setTimeout(() => { if (fim) return; fim = true; setBusy(-1); const e = new Error('O servidor não respondeu (' + acao + '). Verifique a internet ou se há mais de uma conta Google conectada.'); if (!S.boot && !opt.rede) toast(e.message, 'err'); rej(e); }, lim);
     google.script.run
-      .withSuccessHandler(r => { if (fim) return; fim = true; clearTimeout(tm); setBusy(-1); res(r); })
+      .withSuccessHandler(r => { if (fim) return; fim = true; clearTimeout(tm); setBusy(-1); if (S.offline && acao !== 'lote') setTimeout(ficarOnline, 0); res(r); })
       .withFailureHandler(e => {
         if (fim) return; fim = true; clearTimeout(tm);
         setBusy(-1);
         const m = (e && e.message) || String(e);
         if (m.indexOf('SESSAO_EXPIRADA') >= 0) { if (!S.boot && S.view !== 'login') { toast('Sessão expirada. Entre novamente.', 'err'); sair(true); } }
         else if (ehBloqueio(m)) { if (!vaiRepetir) toast('O servidor está ocupado. Aguarde alguns segundos e repita a última alteração.', 'err'); }
+        else if (ehRede(m)) { if (S.token && !S.boot) ficarOffline(); if (!opt.rede && !S.boot) toast('Sem internet: não foi possível concluir agora.', 'warn'); }
         else toast(m, 'err');
         rej(e);
       })
@@ -565,33 +574,125 @@ function travOpts() { return (S.d ? S.d.Viajantes : []).map(v => [v.id, v.nome |
 function rowsOf(t) { if (t === 'Instituicoes') return S.insts; return S.d[t]; }
 function findRow(t, id) { if (t === 'Viagens') return S.d.trip; return (rowsOf(t) || []).find(r => r.id === id); }
 
-/* Fila de gravação por registro: as chamadas ao servidor rodam em paralelo e podem chegar fora de ordem.
-   Sem a fila, criar um item e editá-lo logo em seguida podia gravar a linha duas vezes (duplicando custos)
-   ou gravar um valor antigo por cima do novo. Aqui cada registro grava um de cada vez, sempre com o estado
-   mais recente, e gravações repetidas que ainda não começaram são agrupadas numa só. */
-const FILA = {}, AGUARDA = {}, REMOVIDOS = new Set();
-function enfileirar(k, fn) {
-  const p = (FILA[k] || Promise.resolve()).then(fn).catch(() => { });
-  FILA[k] = p; p.then(() => { if (FILA[k] === p) delete FILA[k]; });
-  return p;
+/* =====================================================================
+   MODO SEM INTERNET (como no Bue Calendar)
+   - Toda alteração entra numa fila guardada NO APARELHO (sobrevive a fechar o app).
+   - A fila é enviada em lotes, na ordem em que as alterações foram feitas.
+   - Sem internet: o app trabalha com os dados guardados no aparelho e envia tudo quando a conexão voltar.
+   ===================================================================== */
+const ehRede = m => /sem conex|failed to fetch|load failed|networkerror|falar com o servidor|não respondeu|HTTP 0|connection failure|network/i.test(m || '');
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { } }
+};
+const chv = nome => 'pm_' + nome + ':' + String(S.email || '').toLowerCase();
+const lerFila = () => LS.get(chv('fila'), []);
+function gravarFila(f) { if (!LS.set(chv('fila'), f)) { limparCachesViagens(S.d && S.d.trip && S.d.trip.id); LS.set(chv('fila'), f); } }
+const chaveOp = op => op.acao === 'saveCfg' ? 'cfg' : (op.acao === 'saveTrip' ? 'Viagens' : op.table) + '|' + (op.row ? op.row.id : op.id);
+function limpo(row) { const c = {}; Object.keys(row).forEach(k => { if (k[0] !== '_') c[k] = row[k]; }); return c; }
+
+function porNaFila(op) {
+  op.k = chaveOp(op); op.qid = uid();
+  // só a versão mais recente de cada registro precisa ir ao servidor
+  const f = lerFila().filter(o => o.k !== op.k);
+  f.push(op); gravarFila(f);
+  agendarCache(); atualizarFaixa(); agendarEnvio();
 }
 function persist(t, row) {
-  const k = t + '|' + row.id;
-  if (AGUARDA[k]) return FILA[k];
-  AGUARDA[k] = true;
-  return enfileirar(k, () => {
-    AGUARDA[k] = false;
-    if (REMOVIDOS.has(k)) return;
-    const clean = {}; Object.keys(row).forEach(c => { if (c[0] !== '_') clean[c] = row[c]; });
-    return t === 'Viagens' ? call('saveTrip', { row: clean }) : call('save', { table: t, row: clean });
+  porNaFila(t === 'Viagens' ? { acao: 'saveTrip', row: limpo(row) } : { acao: 'save', table: t, row: limpo(row) });
+}
+function removerRegistro(t, id) { porNaFila({ acao: 'remove', table: t, id }); }
+
+let envio = null, envioTimer = null, reconTimer = null;
+function agendarEnvio(ms) { clearTimeout(envioTimer); envioTimer = setTimeout(() => { enviarFila(); }, ms == null ? 600 : ms); }
+const descrOp = op => op.acao === 'saveCfg' ? 'Configurações' : op.acao === 'saveTrip' ? 'Viagem' : ({ Cidades: 'Cidade', Trechos: 'Trecho', Eventos: 'Evento', Gastos: 'Gasto', Viajantes: 'Viajante', Compras: 'Compra', Levar: 'Moeda a levar', Alocacao: 'Alocação', Instituicoes: 'Instituição', Arquivos: 'Arquivo' }[op.table] || op.table);
+function enviarFila() {
+  if (envio) return envio;
+  if (!S.token || !S.email) return Promise.resolve();
+  const fila = lerFila(); if (!fila.length) { atualizarFaixa(); return Promise.resolve(); }
+  const lote = fila.slice(0, 25);
+  envio = (async () => {
+    try {
+      const r = await call('lote', { ops: lote.map(o => { const c = Object.assign({}, o); delete c.qid; delete c.k; return c; }) }, { rede: true });
+      const ids = new Set(lote.map(o => o.qid));
+      gravarFila(lerFila().filter(o => !ids.has(o.qid)));
+      const erros = (r.res || []).map((x, i) => x && !x.ok ? descrOp(lote[i]) + ': ' + x.erro : null).filter(Boolean);
+      if (erros.length) toast('Não foi possível gravar ' + erros.length + ' alteração(ões): ' + erros.slice(0, 2).join(' · '), 'err');
+      ficarOnline();
+    } catch (e) {
+      const m = (e && e.message) || String(e);
+      if (ehRede(m)) ficarOffline();
+      else if (m.indexOf('SESSAO_EXPIRADA') < 0) agendarEnvio(60000); // erro inesperado: tenta mais tarde (a fila continua guardada)
+    } finally { envio = null; atualizarFaixa(); }
+    if (lerFila().length && !S.offline && S.token) agendarEnvio(0);
+  })();
+  return envio;
+}
+// espera a fila esvaziar (com internet). Sem internet, segue em frente: a fila fica guardada.
+async function aguardarGravacoes() {
+  for (let i = 0; i < 12 && lerFila().length && !S.offline && S.token; i++) { await enviarFila(); }
+}
+
+function ficarOffline() {
+  clearTimeout(reconTimer); reconTimer = setTimeout(tentarReconectar, 20000);
+  if (!S.offline) { S.offline = true; if (S.view !== 'login' && document.getElementById('app')) render(); }
+}
+function ficarOnline() {
+  clearTimeout(reconTimer);
+  if (!S.offline) return;
+  S.offline = false;
+  toast('Conexão de volta' + (lerFila().length ? ': enviando as alterações guardadas…' : '.'));
+  if (S.view === 'home') carregarHome().catch(() => { }); else if (S.view !== 'login') render();
+  agendarEnvio(0);
+}
+async function tentarReconectar() {
+  if (!S.token) return;
+  if (lerFila().length) return enviarFila();
+  try { await call('rates', {}, { rede: true }); ficarOnline(); } catch (e) { ficarOffline(); }
+}
+window.addEventListener('online', () => setTimeout(tentarReconectar, 800));
+window.addEventListener('offline', () => { if (S.token) ficarOffline(); });
+
+/* dados guardados no aparelho: lista de viagens e cada viagem já aberta */
+let cacheTimer = null;
+function agendarCache() { clearTimeout(cacheTimer); cacheTimer = setTimeout(salvarCaches, 700); }
+function salvarCaches() {
+  if (!S.email) return;
+  LS.set(chv('home'), { trips: S.trips, instituicoes: S.insts, cfg: S.cfg, mustChange: S.mustChange, em: Date.now() });
+  if (S.d && S.d.trip) {
+    const d = Object.assign({}, S.d); d.instituicoes = S.insts; d.cfg = S.cfg;
+    if (!LS.set(chv('v:' + S.d.trip.id), d)) { limparCachesViagens(S.d.trip.id); LS.set(chv('v:' + S.d.trip.id), d); }
+  }
+}
+function limparCachesViagens(exceto) {
+  try { Object.keys(localStorage).filter(k => k.indexOf(chv('v:')) === 0 && k !== chv('v:' + exceto)).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+}
+// aplica sobre os dados vindos do servidor (ou do aparelho) as alterações que ainda estão na fila
+function sobreporFila(d) {
+  lerFila().forEach(op => {
+    if (op.acao === 'saveCfg') { d.cfg = Object.assign({}, d.cfg || {}, op.cfg); return; }
+    if (op.acao === 'saveTrip') { if (d.trip && d.trip.id === op.row.id) Object.assign(d.trip, op.row); (d.trips || []).forEach(t => { if (t.id === op.row.id) Object.assign(t, op.row); }); return; }
+    const L = op.table === 'Instituicoes' ? 'instituicoes' : op.table;
+    if (!Array.isArray(d[L])) return;
+    if (op.acao === 'remove') { d[L] = d[L].filter(r => r.id !== op.id); return; }
+    if (op.table !== 'Instituicoes' && (!d.trip || op.row.viagemId !== d.trip.id)) return;
+    const i = d[L].findIndex(r => r.id === op.row.id);
+    if (i >= 0) d[L][i] = Object.assign({}, op.row); else d[L].push(Object.assign({}, op.row));
   });
+  return d;
 }
-function removerRegistro(t, id) {
-  const k = t + '|' + id; REMOVIDOS.add(k);
-  return enfileirar(k, () => call('remove', { table: t, id }));
+function faixaOff() {
+  const n = lerFila().length, alt = n === 1 ? '1 alteração será enviada' : n + ' alterações serão enviadas';
+  if (S.offline) return `<div id="faixa" class="faixa off">${ic('cloudOff')}<span><b>Sem internet.</b> Você está usando os dados guardados neste aparelho. ${n ? alt + ' quando a conexão voltar.' : 'O que você alterar fica guardado e será enviado quando a conexão voltar.'}</span></div>`;
+  if (n > 3) return `<div id="faixa" class="faixa env">${ic('refresh')}<span>Enviando ${n} alterações guardadas…</span></div>`;
+  return '<div id="faixa"></div>';
 }
-function aguardarGravacoes() { return Promise.all(Object.values(FILA)); }
-window.addEventListener('beforeunload', e => { if (busy > 0 || Object.keys(FILA).length) { e.preventDefault(); e.returnValue = ''; } });
+function atualizarFaixa() { const el = document.getElementById('faixa'); if (el) el.outerHTML = faixaOff(); }
+function exigeInternet(o) {
+  if (S.offline || !navigator.onLine) { toast('Sem internet: ' + o + ' precisa de conexão. As outras alterações continuam sendo guardadas no aparelho.', 'warn'); return true; }
+  return false;
+}
 
 function newRow(t, vals, noRender) {
   const r = {}; (S.d.schema[t] || []).forEach(c => r[c] = '');
@@ -875,6 +976,7 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  cloudOff: '<path d="M3 3l18 18M8.5 7.2A6 6 0 0 1 18 12h.5a3.5 3.5 0 0 1 2.2 6.2M17 19H7a4 4 0 0 1-1.1-7.8"/>',
   bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3m8-3v3M8 14.5h.01M16 14.5h.01"/>'
 };
 function ic(n, color) { return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="${color || 'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.pin}</svg>`; }
@@ -885,7 +987,7 @@ function topbar() {
   return `<header class="top"><div class="brand" data-act="home" title="Minhas viagens"><span class="logo">${ic('luggage')}</span><div>Puxa Malinha<small>O mundo começa no planejamento.</small></div></div>
   <span class="sp"></span><span class="user">${esc(S.email || '')}</span>
   <button class="iconbtn" data-act="settings" title="Perfil e configurações" aria-label="Perfil">${ic('user')}</button>
-  <button class="iconbtn" data-act="logout" title="Sair" aria-label="Sair">${ic('logout')}</button></header>`;
+  <button class="iconbtn" data-act="logout" title="Sair" aria-label="Sair">${ic('logout')}</button></header>${faixaOff()}`;
 }
 function bottomNav(on) {
   return `<nav class="bottom" aria-label="Menu principal">${[['home', 'Viagens', 'luggage'], ['navFin', 'Finanças', 'wallet'], ['navArq', 'Arquivos', 'folder'], ['config', 'Configurações', 'settings'], ['settings', 'Perfil', 'user']]
@@ -902,6 +1004,7 @@ function photo(t, editavel) {
    ${editavel ? `<button class="photo-action" data-act="cover" data-id="${esc(t.id)}">${ic('image')} ${src ? 'Alterar capa' : 'Adicionar capa'}</button>` : ''}</div>`;
 }
 function hydrateCovers() {
+  if (S.offline) return;
   const trips = S.view === 'trip' && S.d ? [S.d.trip] : S.trips;
   trips.forEach(t => {
     const k = String(t.capa || ''), key = t.id + '|' + k;
@@ -912,6 +1015,7 @@ function hydrateCovers() {
   });
 }
 function escolherCapa(id) {
+  if (exigeInternet('trocar a fotografia de capa')) return;
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp';
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
@@ -950,6 +1054,12 @@ function resumoCard(X) {
 }
 let resumoTimer = null, resumoTrip = null;
 function syncResumo(X) {
+  const h0 = S.trips.find(x => x.id === S.d.trip.id);
+  if (h0) {
+    h0.nome = S.d.trip.nome; h0.status = S.d.trip.status;
+    h0.cidadesNomes = X.cs.map(c => c.nome).filter(Boolean).join(' · ');
+    h0.nViajantes = X.trav.length; h0.nFamilias = Object.keys(X.fams).length;
+  }
   const r = JSON.stringify(resumoCard(X)), t = S.d.trip;
   if (t.resumo === r) return;
   t.resumo = r;
@@ -1510,19 +1620,21 @@ const ACT = {
   },
   open(ds) { abrirViagem(ds.id); },
   async newTrip() {
+    if (exigeInternet('criar uma viagem (a pasta é criada no Drive)')) return;
     const nome = $('#nv-nome').value.trim(); if (!nome) return toast('Dê um nome à viagem.', 'err');
     try { const r = await call('createTrip', { nome, origem: $('#nv-origem').value.trim(), dataInicio: $('#nv-data').value }); S.modal = null; S.trips.unshift(r); toast('Viagem criada e pastas no Drive prontas!'); abrirViagem(r.id); } catch (e) { }
   },
   async delTrip() {
     if (!confirm(`Excluir a viagem "${S.d.trip.nome}" e todos os seus registros? (A pasta e os arquivos no Drive serão mantidos.)`)) return;
-    try { const id = S.d.trip.id; await aguardarGravacoes(); await call('deleteTrip', { viagemId: id }); toast('Viagem excluída.'); ACT.home(); } catch (e) { }
+    if (exigeInternet('excluir a viagem')) return;
+    try { const id = S.d.trip.id; await aguardarGravacoes(); await call('deleteTrip', { viagemId: id }); LS.del(chv('v:' + id)); toast('Viagem excluída.'); ACT.home(); } catch (e) { }
   },
   tab(ds) {
     S.tab = ds.tab; render();
     const st = document.querySelector('.triphead ~ .stage-strip'); const y = st ? Math.max(0, st.getBoundingClientRect().top + window.scrollY - 76) : 0;
     if (window.scrollY > y) window.scrollTo(0, y);
   },
-  async refreshRates() { try { const r = await call('rates', { force: true }); S.rates = r.moedas; S.ratesInfo = r; toast('Cotações atualizadas (' + r.fonte + ').'); render(); } catch (e) { } },
+  async refreshRates() { if (exigeInternet('atualizar as cotações')) return; try { const r = await call('rates', { force: true }); S.rates = r.moedas; S.ratesInfo = r; toast('Cotações atualizadas (' + r.fonte + ').'); render(); } catch (e) { } },
   add(ds) {
     const t = ds.t, L = S.d[t];
     const ord = String(L.length ? Math.max(...L.map(r => num(r.ordem))) + 1 : 1);
@@ -1575,6 +1687,7 @@ const ACT = {
   attachForm() { ACT.attach({ cat: $('#up-cat').value, cid: $('#up-cid').value }); },
   async concluir() {
     const X = C();
+    if (exigeInternet('concluir a viagem')) return;
     if (!confirm('Concluir a viagem? Os gastos reais serão gravados no histórico e usados para sugerir valores em viagens futuras.')) return;
     try {
       if (!X.trip.fatores) { fotografarFatores(X.trip); persist('Viagens', X.trip); }
@@ -1640,6 +1753,7 @@ document.addEventListener('change', e => {
 function lerB64(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); }); }
 async function enviarArquivos(inp) {
   const files = [...inp.files]; if (!files.length || !pendingUp) return;
+  if (exigeInternet('enviar arquivos ao Drive')) { inp.value = ''; return; }
   for (const f of files) {
     if (f.size > 45 * 1024 * 1024) { toast(`"${f.name}" passa de 45 MB.`, 'err'); continue; }
     try { const b64 = await lerB64(f); const r = await call('upload', Object.assign({ viagemId: S.d.trip.id, nome: f.name, mime: f.type || 'application/octet-stream', base64: b64 }, pendingUp)); S.d.Arquivos.push(r); toast('Salvo no Drive: ' + f.name); } catch (e) { }
@@ -1649,24 +1763,48 @@ async function enviarArquivos(inp) {
 
 /* ---------------- navegação ---------------- */
 async function carregarHome() {
-  const r = await call('listTrips'); S.trips = r.trips; S.insts = r.instituicoes; S.mustChange = r.mustChange; if (r.cfg) S.cfg = r.cfg;
-  S.view = 'home'; if (S.mustChange) S.modal = 'settings'; render();
+  let r;
+  try { r = await call('listTrips', {}, { rede: true }); LS.set(chv('home'), r); }
+  catch (e) {
+    if (!ehRede((e && e.message) || '')) throw e;
+    r = LS.get(chv('home'), null); if (!r) throw e;   // sem internet e nada guardado: mostra a tela de "sem conexão"
+    S.offline = true; ficarOffline();
+  }
+  r = sobreporFila(r);
+  S.trips = r.trips || []; S.insts = r.instituicoes || []; S.mustChange = !!r.mustChange; if (r.cfg) S.cfg = r.cfg;
+  S.view = 'home'; if (S.mustChange && !S.offline) S.modal = 'settings'; render();
+  if (!S.offline && lerFila().length) agendarEnvio(0);
 }
 async function abrirViagem(id) {
   try {
-    const r = await call('bundle', { viagemId: id });
+    let r;
+    try { r = await call('bundle', { viagemId: id }, { rede: true }); }
+    catch (e) {
+      if (!ehRede((e && e.message) || '')) { toast((e && e.message) || String(e), 'err'); return; }
+      r = LS.get(chv('v:' + id), null);
+      if (!r) { ficarOffline(); toast('Sem internet: esta viagem ainda não foi aberta neste aparelho com conexão.', 'warn'); return; }
+      ficarOffline();
+    }
+    r = sobreporFila(r);
     S.d = r; S.insts = r.instituicoes; S.rates = (r.rates && r.rates.moedas) || {}; S.ratesInfo = r.rates; if (r.cfg) S.cfg = r.cfg; S.evOpen = {};
     S.tab = { planejamento: 'plan', preparativos: 'prep', execucao: 'exec', concluida: 'rel' }[r.trip.status] || 'plan';
     S.progDate = null; S.execDate = null; S.view = 'trip'; render(); window.scrollTo(0, 0);
+    salvarCaches();
   } catch (e) { }
 }
 async function sair(silencioso) {
-  if (!silencioso && S.token) { await aguardarGravacoes(); google.script.run.api(S.token, 'logout', {}); }
-  S.token = null; S.email = null; S.d = null; S.modal = null; S.view = 'login'; store(); render();
+  if (!silencioso && S.token) {
+    await aguardarGravacoes();
+    const n = lerFila().length;
+    if (n && !confirm(`Há ${n} alteração(ões) ainda não enviada(s). Elas ficam guardadas neste aparelho e serão enviadas quando você entrar de novo. Sair mesmo assim?`)) return;
+    if (!S.offline) { try { google.script.run.withFailureHandler(() => { }).api(S.token, 'logout', {}); } catch (e) { } }
+    if (!n) { limparCachesViagens(); LS.del(chv('home')); }   // aparelho compartilhado: não deixa as viagens guardadas
+  }
+  S.token = null; S.email = null; S.d = null; S.modal = null; S.offline = false; S.view = 'login'; store(); render();
 }
 
 let cfgTimer = null;
-function salvarCfg() { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => { call('saveCfg', { cfg: S.cfg }).then(r => { S.cfg = r; toast('Configurações salvas.'); }).catch(() => { }); }, 700); }
+function salvarCfg() { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => { porNaFila({ acao: 'saveCfg', cfg: Object.assign({}, S.cfg) }); toast(S.offline ? 'Configurações guardadas no aparelho.' : 'Configurações salvas.'); }, 700); }
 
 // detalhes de evento abertos na execução se fecham sozinhos 10 minutos depois de abertos
 // (se a pessoa estiver digitando naquele evento, espera ela sair do campo)
@@ -1699,7 +1837,6 @@ setInterval(() => {
 </script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
-  window.addEventListener('offline', function () { var t = document.getElementById('toast'); if (t) { var d = document.createElement('div'); d.className = 'warn'; d.textContent = 'Sem internet: as alterações não serão gravadas até a conexão voltar.'; t.appendChild(d); setTimeout(function () { d.remove(); }, 6000); } });
 </script>
 </body>
 </html>
