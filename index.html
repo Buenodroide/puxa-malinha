@@ -345,6 +345,19 @@ tr.evpre td{background:#F3FAF5}
 /* ===== botão Instalar app (tela de entrada) ===== */
 .login .btn.instalar{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px #B6D9E5;margin-top:10px}
 ol.passos{padding-left:20px;line-height:1.7;margin:6px 0 10px}ol.passos .ico{width:18px;height:18px;vertical-align:-3px}
+
+/* ===== v0.9 ===== */
+.faixa.flut{position:fixed;top:auto;bottom:84px;left:50%;transform:translateX(-50%);width:auto;max-width:92vw;padding:7px 14px;border:1px solid #B6D9E5;border-radius:20px;box-shadow:0 4px 14px #123d5622;z-index:55;align-items:center;font-size:12px}
+.dia1{background:#F0F6F9;border:1px solid #DCEBF2;border-radius:14px;padding:10px 14px;margin:0 0 14px}
+.dia1 label{max-width:260px;color:var(--navy);font-weight:600;font-size:13px}
+.dia1 .hint{margin:2px 0 0}
+.famblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#FBFDFE}
+.famh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.famh b{color:var(--navy)}
+.adm-t{font-size:13px}
+.tbl-in .btn{white-space:nowrap}
+.pw{font-family:ui-monospace,Menlo,Consolas,monospace;background:#F4F7FA;border-radius:6px;padding:2px 6px}
+@media(max-width:650px){.adm-t{display:none}}
 </style>
   <script>
   /* Guarda de inicialização: se o app não conseguir abrir, mostra o motivo em vez de ficar
@@ -489,21 +502,34 @@ function callUma(acao, p, vaiRepetir, opt) {
 
 /* ---------------- renderização ---------------- */
 let pendingRender = false, ptrDown = false;
+/* âncora da rolagem: o campo em uso (ou o primeiro campo visível) fica no mesmo lugar da tela
+   depois do redesenho, mesmo que o conteúdo acima mude de altura */
+function ancoraTela(k) {
+  let el = k ? document.querySelector(`[data-k="${CSS.escape(k)}"]`) : null;
+  if (!el || !el.getClientRects().length) {
+    el = null;
+    for (const c of document.querySelectorAll('#app [data-k]')) { const r = c.getBoundingClientRect(); if (r.height && r.bottom > 80) { el = c; break; } }
+  }
+  return el ? { k: el.dataset.k, top: el.getBoundingClientRect().top } : null;
+}
 function render() {
   pendingRender = false;
   const ae = document.activeElement;
   const k = ae && ae.dataset ? ae.dataset.k : null;
   const sx = window.scrollX, sy = window.scrollY;
+  const anc = S.view === 'trip' || S.view === 'config' || S.view === 'admin' ? ancoraTela(k) : null;
   let html;
   if (S.view === 'login') html = vLogin();
   else if (S.view === 'home') html = vHome();
   else if (S.view === 'config') html = vConfig();
+  else if (S.view === 'admin') html = vAdmin();
   else html = vTrip();
   $('#app').innerHTML = html + vModal();
   window.PM_BOOT && (PM_BOOT.ok = true);
+  aplicarFold();   // antes de restaurar a rolagem: recolher cartões depois fazia a página "pular"
   if (k) { const el = document.querySelector(`[data-k="${CSS.escape(k)}"]`); if (el) el.focus({ preventScroll: true }); }
   window.scrollTo(sx, sy);
-  aplicarFold();
+  if (anc) { const el = document.querySelector(`[data-k="${CSS.escape(anc.k)}"]`); if (el && el.getClientRects().length) { const d = el.getBoundingClientRect().top - anc.top; if (Math.abs(d) >= 1) window.scrollBy(0, d); } }
   posicionarRelogio();
   if (S.view !== 'login') hydrateCovers();
 }
@@ -684,7 +710,7 @@ let cacheTimer = null;
 function agendarCache() { clearTimeout(cacheTimer); cacheTimer = setTimeout(salvarCaches, 700); }
 function salvarCaches() {
   if (!S.email) return;
-  LS.set(chv('home'), { trips: S.trips, instituicoes: S.insts, cfg: S.cfg, mustChange: S.mustChange, em: Date.now() });
+  LS.set(chv('home'), { trips: S.trips, instituicoes: S.insts, cfg: S.cfg, mustChange: S.mustChange, admin: S.admin, em: Date.now() });
   if (S.d && S.d.trip) {
     const d = Object.assign({}, S.d); d.instituicoes = S.insts; d.cfg = S.cfg;
     if (!LS.set(chv('v:' + S.d.trip.id), d)) { limparCachesViagens(S.d.trip.id); LS.set(chv('v:' + S.d.trip.id), d); }
@@ -711,10 +737,16 @@ function faixaOff() {
   const n = lerFila().length, alt = n === 1 ? '1 alteração será enviada' : n + ' alterações serão enviadas';
   if (S.offline && navigator.onLine) return `<div id="faixa" class="faixa off">${ic('cloudOff')}<span><b>Sem conexão com o servidor do app.</b> Verifique a internet; se ela estiver funcionando, confira no Apps Script se a implantação está com "Quem pode acessar: Qualquer pessoa" e publicada como Nova versão. Enquanto isso, você usa os dados guardados neste aparelho${n ? ' e ' + alt + ' quando a conexão voltar' : ''}.</span></div>`;
   if (S.offline) return `<div id="faixa" class="faixa off">${ic('cloudOff')}<span><b>Sem internet.</b> Você está usando os dados guardados neste aparelho. ${n ? alt + ' quando a conexão voltar.' : 'O que você alterar fica guardado e será enviado quando a conexão voltar.'}</span></div>`;
-  if (n > 3) return `<div id="faixa" class="faixa env">${ic('refresh')}<span>Enviando ${n} alterações guardadas…</span></div>`;
+  if (n > 3) return `<div id="faixa" class="faixa env flut">${ic('refresh')}<span>Enviando ${n} alterações…</span></div>`;   // flutuante: não empurra a página
   return '<div id="faixa"></div>';
 }
-function atualizarFaixa() { const el = document.getElementById('faixa'); if (el) el.outerHTML = faixaOff(); }
+function atualizarFaixa() {
+  const el = document.getElementById('faixa'); if (!el) return;
+  const novo = faixaOff(); if (el.outerHTML === novo) return;
+  const h0 = el.offsetHeight; el.outerHTML = novo;
+  const h1 = (document.getElementById('faixa') || {}).offsetHeight || 0;
+  if (h1 !== h0 && window.scrollY > 0) window.scrollBy(0, h1 - h0);   // compensa a faixa para a página não andar
+}
 function exigeInternet(o) {
   if (S.offline || !navigator.onLine) { toast('Sem internet: ' + o + ' precisa de conexão. As outras alterações continuam sendo guardadas no aparelho.', 'warn'); return true; }
   return false;
@@ -827,14 +859,17 @@ function C() {
   const startDT = parts[0] || ((cs[0] ? cs[0].checkin : (trip.dataInicio || today())) + 'T14:00');
   let endDT = ret[ret.length - 1] || ((cs.length ? cs[cs.length - 1].checkout : startDT.slice(0, 10)) + 'T12:00');
   if (endDT < startDT) endDT = startDT;
-  const days = []; for (let x = startDT.slice(0, 10); x <= endDT.slice(0, 10) && days.length < 400; x = addD(x, 1)) days.push(x);
+  // "Dia 1 da programação" (Roteiro) define o primeiro dia; sem ele, vale a primeira partida
+  const dia1 = /^\d{4}-\d{2}-\d{2}$/.test(trip.dia1 || '') ? trip.dia1 : '';
+  const iniDias = dia1 || startDT.slice(0, 10), fimDias = endDT.slice(0, 10) > iniDias ? endDT.slice(0, 10) : iniDias;
+  const days = []; for (let x = iniDias; x <= fimDias && days.length < 400; x = addD(x, 1)) days.push(x);
   const cityOf = date => { if (!cs.length) return null; for (const c of cs) if (date >= c.checkin && date < c.checkout) return c; return date < cs[0].checkin ? cs[0] : cs[cs.length - 1]; };
   const totalH = (new Date(endDT + ':00Z') - new Date(startDT + ':00Z')) / 36e5;
   const paraNome = t => t.paraCidadeId === 'RETORNO' ? (trip.origem || 'Origem') : ((cs.find(c => c.id === t.paraCidadeId) || {}).nome || '?');
 
   /* sugestões dos trechos: "De" = origem (1º trecho) ou o "Para" do trecho anterior;
      partida = chegada do trecho anterior + diárias da cidade onde ele chegou */
-  const deSug = {}, partSug = {};
+  const deSug = {}, partSug = {}, chegSug = {};
   trechos.forEach((t, i) => {
     const ant = trechos[i - 1];
     deSug[t.id] = i === 0 ? (trip.origem || '') : (ant.paraCidadeId ? paraNome(ant) : '');
@@ -842,6 +877,13 @@ function C() {
       const c = cs.find(x => x.id === ant.paraCidadeId);
       if (c) partSug[t.id] = addD(ant.chegada.slice(0, 10), c.n);
     }
+    // calendário abre na data do trecho anterior; no 1º trecho, na data de início da viagem
+    if (!partSug[t.id]) {
+      const dAnt = ant ? ((ant.chegada || ant.partida || '').slice(0, 10) || partSug[ant.id] || '') : (trip.dataInicio || trip.dia1 || '');
+      if (dAnt) partSug[t.id] = dAnt;
+    }
+    // chegada: abre na data de partida do próprio trecho
+    chegSug[t.id] = (t.partida || '').slice(0, 10) || partSug[t.id] || '';
   });
   const deEf = t => t.de || deSug[t.id] || '';
   /* âmbito (doméstico/internacional): países de origem e destino; a origem da viagem é considerada no Brasil */
@@ -864,9 +906,9 @@ function C() {
     const grp = rateio === 'adultos' ? A : rateio === 'todos' ? T : P;
     const totalOrig = rateio === 'pp' ? v * P.length : v;
     const brl = toBRL(totalOrig, moeda);
-    const m = {}; const pg = pagador && T.includes(pagador) ? pagador : '';
-    if (pg) m[pg] = brl; else if (grp.length) grp.forEach(id => m[id] = brl / grp.length);
-    items.push({ cat, desc, moeda, totalOrig, brl, m, ref, pagador: pg, semCot: moeda !== 'BRL' && !rate(moeda) });
+    const m = {}, f = {}; const pg = pagador && T.includes(pagador) ? pagador : '';
+    if (pg) { m[pg] = brl; f[pg] = 1; } else if (grp.length) grp.forEach(id => { m[id] = brl / grp.length; f[id] = 1 / grp.length; });
+    items.push({ cat, desc, moeda, totalOrig, brl, m, f, ref, pagador: pg, semCot: moeda !== 'BRL' && !rate(moeda) });
   };
   trechos.forEach(t => { if (num(t.valor)) push('Transporte', `${deEf(t) || '?'} → ${paraNome(t)} (${t.modal || '-'})`, num(t.valor), t.moeda || 'BRL', t.rateio || 'pp', t.pagador || pag.Transporte, t.id); });
   let ALL = 0; const allCities = [];
@@ -942,7 +984,7 @@ function C() {
   const aUSD = a => a.cur === 'USD' ? a.tot : (a.cotUSD ? a.tot * a.cotUSD : toUSD(a.tot, a.cur));
 
   return { trip, trav, T, P, A, tname, famOf, cs, trechos, days, cityOf, startDT, endDT, totalH, paraNome, items, ALL, allCities, catBRL, catCur, totalBRL, perT, fams, insts, mods, pagtos, moedas, levarMoedas, evPH, evPlan, dayPlan, actuals, aBRL, aUSD, pag,
-    deSug, partSug, deEf, ambAuto, ambito, antMin, embarques, pago, fat, allBRL };
+    deSug, partSug, chegSug, deEf, ambAuto, ambito, antMin, embarques, pago, fat, allBRL };
 }
 
 /* sugestão de média diária por pessoa com base no histórico (gastos reais) */
@@ -1002,6 +1044,8 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.9 9.9 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   cloudOff: '<path d="M3 3l18 18M8.5 7.2A6 6 0 0 1 18 12h.5a3.5 3.5 0 0 1 2.2 6.2M17 19H7a4 4 0 0 1-1.1-7.8"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',
   share: '<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
@@ -1014,6 +1058,7 @@ const ST_ORD = ['planejamento', 'preparativos', 'execucao', 'concluida'];
 function topbar() {
   return `<header class="top"><div class="brand" data-act="home" title="Minhas viagens"><span class="logo">${ic('luggage')}</span><div>Puxa Malinha<small>O mundo começa no planejamento.</small></div></div>
   <span class="sp"></span><span class="user">${esc(S.email || '')}</span>
+  ${S.admin ? `<button class="iconbtn" data-act="admin" title="Usuários (administrador)" aria-label="Usuários">${ic('users')}<span class="adm-t">Usuários</span></button>` : ''}
   <button class="iconbtn" data-act="settings" title="Perfil e configurações" aria-label="Perfil">${ic('user')}</button>
   <button class="iconbtn" data-act="logout" title="Sair" aria-label="Sair">${ic('logout')}</button></header>${faixaOff()}`;
 }
@@ -1174,6 +1219,7 @@ function vModal() {
   return `<div class="ov"><div class="card modal"><h3>${ic('user')} Perfil e configurações</h3><p class="small mut" style="margin-top:-6px">${esc(S.email || '')}</p>
   ${S.mustChange ? '<p class="warn">Você está usando a senha padrão (123456). Defina uma nova senha agora.</p>' : ''}
   <h4>Trocar senha</h4>
+  ${S.admin ? '' : '<p class="hint">O administrador do app pode ver as senhas. Não use aqui uma senha que você usa em outros serviços.</p>'}
   <label>Senha atual<input type="password" id="pw-a"></label>
   <label>Nova senha (mín. 6 caracteres)<input type="password" id="pw-n"></label>
   <label>Confirmar nova senha<input type="password" id="pw-c"></label>
@@ -1183,6 +1229,31 @@ function vModal() {
   ${S.insts.map(i => `<div class="row" style="align-items:center">${F('Instituicoes', i, 'nome')}${del('Instituicoes', i.id)}</div>`).join('')}
   <button class="btn sm" data-act="addInst">${ic('plus')} Instituição</button>
   <div class="row" style="margin-top:16px;justify-content:space-between"><button class="btn dang" data-act="logout">${ic('logout')} Sair</button><button class="btn" data-act="closeModal">Fechar</button></div></div></div>`;
+}
+
+/* ---------- Administrador: usuários ---------- */
+function vAdmin() {
+  const us = S.usuarios;
+  const linha = u => {
+    const ver = S.verSenha && S.verSenha[u.email];
+    const senha = u.senha == null ? '<span class="mut small">definida antes desta versão (não pode ser exibida)</span>'
+      : `<span class="pw">${ver ? esc(u.senha) : '••••••'}</span> <button class="ic" data-act="verSenha" data-email="${esc(u.email)}" title="${ver ? 'Ocultar' : 'Mostrar'}">${ic(ver ? 'eyeOff' : 'eye')}</button>`;
+    const estado = !u.cadastrado ? '<span class="pill">autorizado, nunca entrou</span>' : !u.autorizado ? '<span class="pill" style="background:#FDECEC;color:#B91C1C">fora da lista de autorizados</span>' : u.padrao ? '<span class="pill">senha padrão</span>' : '';
+    return `<tr><td><b>${esc(u.email)}</b>${u.email === S.email ? ' <span class="pill">você</span>' : ''} ${estado}</td><td>${senha}</td>
+      <td><span class="row" style="gap:6px;align-items:center;flex-wrap:nowrap"><input type="text" class="w120" placeholder="nova senha" data-novasenha="${esc(u.email)}" data-k="adm|${esc(u.email)}"><button class="btn sm" data-act="admSetPw" data-email="${esc(u.email)}">Alterar senha</button></span></td></tr>`;
+  };
+  return topbar() + `<main class="wrap"><button class="iconbtn" data-act="cfgBack">${ic('back')} Voltar</button>
+   <section class="hero"><div class="pad"><div class="eyebrow">Administrador</div><h1 style="margin-top:8px">Usuários do app</h1>
+   <p class="mut" style="margin:0">Cadastre quem pode usar o Puxa Malinha e veja ou altere as senhas. Cada usuário vê só as próprias viagens.</p></div></section>
+   <section class="card"><h3>${ic('plus')}Cadastrar novo usuário</h3><div class="row">
+    <label class="grow">E-mail<input type="email" id="adm-email" placeholder="pessoa@gmail.com" autocomplete="off"></label>
+    <label>Senha inicial<input type="text" id="adm-senha" class="w120" placeholder="mín. 6 caracteres" autocomplete="off"></label>
+    <button class="btn pri" data-act="admCreate">${ic('plus')} Cadastrar</button></div>
+    <p class="hint">O e-mail entra na lista de autorizados e a pessoa já pode entrar com essa senha.</p></section>
+   <section class="card"><h3>${ic('users')}Usuários cadastrados</h3>
+    ${us == null ? '<p class="mut">Carregando…</p>' : `<div class="tw"><table class="tbl-in"><thead><tr><th>E-mail</th><th>Senha</th><th>Alterar senha</th></tr></thead><tbody>${us.map(linha).join('')}</tbody></table></div>`}
+    <p class="hint">Senhas criadas antes desta versão ficaram guardadas só de forma irreversível: para vê-las, defina uma nova. As senhas ficam nas propriedades do script, não na planilha.</p></section>
+  </main>` + bottomNav('');
 }
 
 /* ---------- Configurações ---------- */
@@ -1281,7 +1352,12 @@ function secCidades(X) {
      <label><span class="row" style="gap:5px;align-items:center">${ic('ticket', 'var(--c-tur)')} Turismo: média/dia/pessoa (${esc(c.moeda)})</span> ${F('Cidades', c, 'turDia', { type: 'number', cls: 'w120', ph: sT ? sT.v.toFixed(2) : '' })}${sugTag(sT, 'turDia')}</label>
      <label><span class="row" style="gap:5px;align-items:center">${ic('bus', 'var(--c-transp)')} Mobilidade (deslocamentos na cidade): média/dia/pessoa (${esc(c.moeda)})</span> ${F('Cidades', c, 'mobDia', { type: 'number', cls: 'w120', ph: sM ? sM.v.toFixed(2) : '' })}${sugTag(sM, 'mobDia')}</label></div></div>`;
   }).join('');
-  return `<section class="card"><h3>${ic('map')}Roteiro – cidades na ordem da visita</h3>${cards || '<p class="mut">Adicione as cidades na ordem em que serão visitadas.</p>'}
+  const t = S.d.trip;
+  return `<section class="card"><h3>${ic('map')}Roteiro – cidades na ordem da visita</h3>
+   ${'dia1' in t ? `<div class="dia1"><label>Dia 1 da programação ${F('Viagens', t, 'dia1', { type: 'date', title: 'Primeiro dia da Programação dos dias' })}</label>
+   <p class="hint">Preencha primeiro: é o Dia 1 da Programação dos dias nos Preparativos.${t.dia1 ? '' : ` Sem esta data, o Dia 1 é o dia da primeira partida${X.days[0] ? ' (' + fmtD(X.days[0]) + ')' : ''}.`}</p></div>`
+   : `<div class="dia1"><label>Dia 1 da programação <input type="date" disabled></label><p class="hint warn">Para usar este campo, atualize o Code.gs do Apps Script para a versão 0.9 (Nova versão na implantação)${S.offline ? ' e abra a viagem com internet' : ''}.</p></div>`}
+   ${cards || '<p class="mut">Adicione as cidades na ordem em que serão visitadas.</p>'}
    <button class="btn" data-act="add" data-t="Cidades">+ Cidade</button></section>`;
 }
 
@@ -1289,7 +1365,7 @@ function secTrechos(X) {
   const paraOpts = [...X.cs.map(c => [c.id, c.nome || '(cidade)']), ['RETORNO', '↩ Retorno à origem']];
   const rows = X.trechos.map((t, i) => `<tr><td>${i + 1}</td><td>${F('Trechos', t, 'de', { ph: X.deSug[t.id] || 'De', title: X.deSug[t.id] ? 'Sugestão: ' + X.deSug[t.id] + ' (digite outra cidade se quiser)' : '' })}</td><td>${F('Trechos', t, 'paraCidadeId', { sel: paraOpts, blank: 'Para…' })}</td>
    <td>${F('Trechos', t, 'modal', { sel: MODAIS })}</td><td>${F('Trechos', t, 'ambito', { sel: [['int', 'Internacional'], ['dom', 'Doméstico']], blank: 'Auto: ' + (X.ambAuto(t) === 'dom' ? 'doméstico' : 'internacional') })}</td>
-   <td>${DT('Trechos', t, 'partida', X.partSug[t.id])}</td><td>${DT('Trechos', t, 'chegada')}</td>
+   <td>${DT('Trechos', t, 'partida', X.partSug[t.id])}</td><td>${DT('Trechos', t, 'chegada', X.chegSug[t.id])}</td>
    <td>${F('Trechos', t, 'valor', { type: 'number' })}</td><td>${F('Trechos', t, 'moeda', { list: 'dl-moeda', ph: 'BRL' })}</td>
    <td>${F('Trechos', t, 'rateio', { sel: Object.entries(RATEIOS) })}</td><td>${F('Trechos', t, 'pagador', { sel: travOpts(), blank: '(rateio)' })}</td>
    <td class="nw">${attachBtn('Transporte', t.paraCidadeId !== 'RETORNO' ? t.paraCidadeId : '', 'trecho', t.id)}${num(t.valor) ? `<button class="ic" title="Registrar como gasto já pago" data-act="regGasto" data-kind="trecho" data-id="${t.id}">${ic('card')}</button>` : ''}${del('Trechos', t.id)}</td></tr>`).join('');
@@ -1348,8 +1424,23 @@ function prepNeeds(X) {
     const pess = sum(S.d.Levar.filter(l => l.moeda === m), l => num(l.valor));
     const pre = sum(X.actuals.filter(a => a.fase === 'pre' && a.cur === m && a.cat !== 'Pessoal'), a => a.tot);
     const grupo = sum(CATS_DIA, c => need[c]);
-    const aloc = J((S.d.Alocacao.find(a => a.moeda === m) || {}).dados, {});
-    out[m] = { need, evp, pess, pre, grupo, total: grupo + pess, aloc };
+    const dados = J((S.d.Alocacao.find(a => a.moeda === m) || {}).dados, {});
+    const aloc = {}; Object.keys(dados).forEach(k => { if (k !== 'familias') aloc[k] = dados[k]; });   // divisão antiga (do grupo)
+    // parte de cada família: rateio de cada item entre os viajantes + uso pessoal de cada um
+    const fam = {}, nf = f => fam[f] || (fam[f] = { need: {}, pess: 0, total: 0 });
+    Object.keys(X.fams).forEach(nf);
+    X.items.filter(i => CATS_DIA.includes(i.cat) && i.moeda === m).forEach(i => {
+      const ids = Object.keys(i.f || {});
+      if (!ids.length) { const o = nf('(grupo)'); o.need[i.cat] = (o.need[i.cat] || 0) + i.totalOrig; return; }
+      ids.forEach(id => { const o = nf(X.famOf(id)); o.need[i.cat] = (o.need[i.cat] || 0) + i.totalOrig * i.f[id]; });
+    });
+    S.d.Levar.filter(l => l.moeda === m && num(l.valor)).forEach(l => { nf(X.famOf(l.viajanteId)).pess += num(l.valor); });
+    Object.keys(fam).forEach(f => {
+      const o = fam[f]; o.total = sum(CATS_DIA, c => o.need[c] || 0) + o.pess;
+      const propria = dados.familias && dados.familias[f];
+      o.aloc = propria || aloc; o.herdada = !propria;   // sem divisão própria: usa a do grupo já registrada
+    });
+    out[m] = { need, evp, pess, pre, grupo, total: grupo + pess, aloc, fam };
   });
   return out;
 }
@@ -1370,7 +1461,14 @@ function secInst(X) {
 function secMoedas(X, N) {
   if (!X.levarMoedas.length) return `<section class="card"><h3>${ic('coin')}Moedas da viagem</h3><p class="mut">Cadastre as cidades (com moeda estrangeira) no planejamento inicial.</p></section>`;
   const blocos = X.levarMoedas.map(m => {
-    const n = N[m]; const tot = n.total; const somaPct = sum(X.mods, k => num(n.aloc[k]));
+    const n = N[m]; const tot = n.total;
+    const fams = Object.keys(n.fam).filter(f => n.fam[f].total > 0.004 || f !== '(grupo)');
+    const porFam = fams.map(f => {
+      const o = n.fam[f], somaPct = sum(X.mods, k => num(o.aloc[k]));
+      return `<div class="famblk"><div class="famh"><b>${esc(f)}</b><span class="mut small">${esc((X.fams[f] || { membros: [] }).membros.join(', '))}</span><span class="sp"></span><b>${money(o.total, m)}</b><span class="mut small">≈ ${money(toBRL(o.total, m))}</span></div>
+       <div class="row">${X.mods.map(k => `<label>${esc(k)}<span class="row" style="gap:4px;align-items:center"><input type="number" class="w70" min="0" max="100" step="any" data-aloc="${m}" data-fam="${esc(f)}" data-mod="${esc(k)}" data-k="aloc|${m}|${esc(f)}|${esc(k)}" value="${has(o.aloc[k]) ? o.aloc[k] : ''}">% <b style="color:var(--tx)">${money(o.total * num(o.aloc[k]) / 100, m)}</b></span></label>`).join('')}</div>
+       <p class="hint">${Math.abs(somaPct - 100) < 0.001 ? '<span class="pos">✔ 100% distribuído</span>' : `Distribuído: ${n2(somaPct)}% · <span class="warn">restam ${n2(100 - somaPct)}%</span>`}${o.herdada && somaPct ? ' · <span class="mut">usando a divisão registrada antes para o grupo; altere para personalizar esta família</span>' : ''}</p></div>`;
+    }).join('');
     return `<div class="city"><div class="cityh"><b style="font-size:16px">${m}</b><span class="pill">${quote(m)}</span></div>
      <div class="tw"><table><tbody>
       ${CATS_DIA.map(c => `<tr><td>${c} (planejamento inicial)</td><td class="n">${money(n.need[c], m)}</td></tr>`).join('')}
@@ -1379,11 +1477,10 @@ function secMoedas(X, N) {
       <tr><td class="mut small">Referência: soma da programação (eventos)</td><td class="n mut small">${money(n.evp, m)}</td></tr>
       ${n.pre ? `<tr><td class="mut small">Já pago antecipadamente nesta moeda</td><td class="n mut small">${money(n.pre, m)}</td></tr>` : ''}
      </tbody></table></div>
-     <h4>Como levar (% do total)</h4><div class="row">
-      ${X.mods.map(k => `<label>${esc(k)}<span class="row" style="gap:4px;align-items:center"><input type="number" class="w70" min="0" max="100" step="any" data-aloc="${m}" data-mod="${esc(k)}" data-k="aloc|${m}|${esc(k)}" value="${has(n.aloc[k]) ? n.aloc[k] : ''}">% <b style="color:var(--tx)">${money(tot * num(n.aloc[k]) / 100, m)}</b></span></label>`).join('')}
-     </div><p class="hint">${Math.abs(somaPct - 100) < 0.001 ? '<span class="pos">✔ 100% distribuído</span>' : `Distribuído: ${n2(somaPct)}% · <span class="warn">restam ${n2(100 - somaPct)}%</span>`}</p></div>`;
+     <h4>${ic('users')} Por família: quanto cada uma leva e como (% do total da família)</h4>${porFam}</div>`;
   }).join('');
-  return `<section class="card"><h3>${ic('coin')}Quanto levar em cada moeda</h3>${blocos}</section>`;
+  return `<section class="card"><h3>${ic('coin')}Quanto levar em cada moeda</h3>${blocos}
+   <p class="hint">A parte de cada família segue o rateio dos custos entre os viajantes (e "Pago por", quando houver) mais o uso pessoal de seus membros. Cada família escolhe as próprias formas: por exemplo, uma leva espécie + Wise, outra espécie + Nomad, outra só Wise (100%).</p></section>`;
 }
 
 function secPessoal(X) {
@@ -1397,16 +1494,27 @@ function secPessoal(X) {
 function secCompras(X, N) {
   if (!X.levarMoedas.length) return '';
   const tot = {}; S.d.Compras.forEach(c => { tot[c.moeda] = tot[c.moeda] || {}; tot[c.moeda][c.modalidade] = (tot[c.moeda][c.modalidade] || 0) + num(c.valor); });
+  // meta por família e forma (da divisão de cada família) x compras registradas por quem guarda
+  const famCompra = c => c.viajanteId ? X.famOf(c.viajanteId) : '(grupo)';
   const painel = X.levarMoedas.map(m => {
-    const n = N[m];
-    const linhas = X.mods.map(k => { const meta = n.total * num(n.aloc[k]) / 100, comp = (tot[m] || {})[k] || 0, falta = meta - comp; return `<tr><td>${m}</td><td>${esc(k)}</td><td class="n">${money(meta, m)}</td><td class="n">${money(comp, m)}</td><td class="n">${falta > 0.005 ? `<span class="warn">${money(falta, m)}</span>` : '<span class="pos">✔ completo</span>'}</td></tr>`; }).join('');
-    const tc = sum(Object.values(tot[m] || {}));
-    return linhas + `<tr class="tot"><td>${m}</td><td>Total</td><td class="n">${money(n.total, m)}</td><td class="n">${money(tc, m)}</td><td class="n">${money(Math.max(0, n.total - tc), m)}</td></tr>`;
+    const n = N[m]; let linhas = '', tm = 0, tc = 0;
+    const fams = [...new Set([...Object.keys(n.fam), ...S.d.Compras.filter(c => c.moeda === m).map(famCompra)])];
+    fams.forEach(f => {
+      const o = n.fam[f] || { total: 0, aloc: {} };
+      X.mods.forEach(k => {
+        const meta = o.total * num(o.aloc[k]) / 100;
+        const comp = sum(S.d.Compras.filter(c => c.moeda === m && c.modalidade === k && famCompra(c) === f), c => num(c.valor));
+        if (meta < 0.005 && comp < 0.005) return;
+        tm += meta; tc += comp; const falta = meta - comp;
+        linhas += `<tr><td>${m}</td><td>${esc(f)}</td><td>${esc(k)}</td><td class="n">${money(meta, m)}</td><td class="n">${money(comp, m)}</td><td class="n">${falta > 0.005 ? `<span class="warn">${money(falta, m)}</span>` : '<span class="pos">✔ completo</span>'}</td></tr>`;
+      });
+    });
+    return linhas + `<tr class="tot"><td>${m}</td><td>Todas</td><td>Total</td><td class="n">${money(tm, m)}</td><td class="n">${money(tc, m)}</td><td class="n">${money(Math.max(0, tm - tc), m)}</td></tr>`;
   }).join('');
   const rows = S.d.Compras.slice().sort((a, b) => String(a.data).localeCompare(b.data)).map(c => `<tr><td>${F('Compras', c, 'data', { type: 'date' })}</td><td>${F('Compras', c, 'moeda', { sel: X.levarMoedas })}</td>
    <td>${F('Compras', c, 'modalidade', { sel: X.mods })}</td><td>${F('Compras', c, 'valor', { type: 'number' })}</td><td>${F('Compras', c, 'cotBRL', { type: 'number', title: 'R$ pagos por unidade' })}</td>
    <td>${F('Compras', c, 'viajanteId', { sel: travOpts(), blank: '(grupo)' })}</td><td>${F('Compras', c, 'destino', { sel: [['grupo', 'Gastos do grupo'], ['pessoal', 'Uso pessoal']] })}</td><td class="n">${money(num(c.valor) * num(c.cotBRL))}</td><td>${del('Compras', c.id)}</td></tr>`).join('');
-  return `<section class="card"><h3>${ic('cart')}Compra de moeda</h3><div class="tw"><table><thead><tr><th>Moeda</th><th>Modalidade</th><th class="n">Meta</th><th class="n">Já comprado</th><th class="n">Falta comprar</th></tr></thead><tbody>${painel}</tbody></table></div>
+  return `<section class="card"><h3>${ic('cart')}Compra de moeda</h3><div class="tw"><table><thead><tr><th>Moeda</th><th>Família</th><th>Forma</th><th class="n">Meta</th><th class="n">Já comprado</th><th class="n">Falta comprar</th></tr></thead><tbody>${painel}</tbody></table></div>
    <h4>Compras registradas</h4><div class="tw"><table class="tbl-in"><thead><tr><th>Data</th><th>Moeda</th><th>Modalidade</th><th>Valor</th><th>Cotação (R$)</th><th>Quem guarda</th><th>Destino</th><th class="n">Custo R$</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
    <button class="btn" data-act="addCompra">+ Compra</button><p class="hint">"Quem guarda" define a família dona do saldo. Marque "Uso pessoal" para o dinheiro próprio de um viajante.</p></section>`;
 }
@@ -1481,7 +1589,9 @@ function secProg(X, mode) {
   }).join('');
   const pl = {}; X.dayPlan(date).forEach(p => pl[p.cur] = (pl[p.cur] || 0) + p.tot);
   const re = {}; X.actuals.filter(a => a.fase === 'exec' && a.data === date && a.cat !== 'Pessoal').forEach(a => re[a.cur] = (re[a.cur] || 0) + a.tot);
-  return `<section class="card"><h3>${ic(exec ? 'pin' : 'calendar')}${exec ? 'Programação do dia (execução)' : 'Programação dos dias'}</h3><div class="chips">${chips}</div>
+  const fora = S.d.Eventos.filter(e => e.data && !X.days.includes(e.data));
+  const avisoFora = fora.length ? `<p class="warn small">${fora.length} evento(s) com data fora dos dias da programação (${[...new Set(fora.map(e => fmtD(e.data)))].join(', ')}). Eles continuam guardados: ajuste o "Dia 1 da programação" no Roteiro para vê-los aqui.</p>` : '';
+  return `<section class="card"><h3>${ic(exec ? 'pin' : 'calendar')}${exec ? 'Programação do dia (execução)' : 'Programação dos dias'}</h3>${avisoFora}<div class="chips">${chips}</div>
    <h4>Dia ${X.days.indexOf(date) + 1} – ${wd(date)}, ${fmtD(date)} · ${esc(city ? city.nome : '')}</h4>
    ${cards || '<p class="mut">Nenhum evento neste dia.</p>'}
    <button class="btn" data-act="addEvento" data-d="${date}">+ Evento</button>
@@ -1666,8 +1776,28 @@ const ACT = {
     }
     S.modal = 'instalar'; render();   // iPhone/iPad (e navegadores sem a janela automática): passo a passo
   },
+  async admin() {
+    if (!S.admin) return;
+    if (exigeInternet('a gestão de usuários')) return;
+    S.cfgDe = S.view === 'admin' ? S.cfgDe : S.view; S.view = 'admin'; S.modal = null; S.usuarios = null; S.verSenha = {}; render(); window.scrollTo(0, 0);
+    try { S.usuarios = await call('adminUsers', {}); render(); } catch (e) { }
+  },
+  verSenha(ds) { S.verSenha = S.verSenha || {}; S.verSenha[ds.email] = !S.verSenha[ds.email]; render(); },
+  async admCreate() {
+    if (exigeInternet('cadastrar usuários')) return;
+    const email = ($('#adm-email').value || '').trim().toLowerCase(), senha = $('#adm-senha').value || '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Informe um e-mail válido.', 'err');
+    if (senha.length < 6) return toast('A senha deve ter ao menos 6 caracteres.', 'err');
+    try { S.usuarios = await call('adminCreate', { email, senha }); toast('Usuário cadastrado: ' + email); render(); } catch (e) { }
+  },
+  async admSetPw(ds) {
+    if (exigeInternet('alterar senhas')) return;
+    const inp = document.querySelector(`[data-novasenha="${CSS.escape(ds.email)}"]`), senha = inp ? inp.value : '';
+    if (senha.length < 6) return toast('A nova senha deve ter ao menos 6 caracteres.', 'err');
+    try { S.usuarios = await call('adminSetPw', { email: ds.email, senha }); S.verSenha = S.verSenha || {}; S.verSenha[ds.email] = true; toast('Senha alterada.'); render(); } catch (e) { }
+  },
   config() { S.cfgDe = S.view; S.view = 'config'; S.modal = null; render(); window.scrollTo(0, 0); },
-  cfgBack() { S.view = S.cfgDe === 'trip' && S.d ? 'trip' : 'home'; render(); window.scrollTo(0, 0); },
+  cfgBack() { S.view = S.cfgDe === 'trip' && S.d ? 'trip' : S.cfgDe === 'config' ? 'config' : 'home'; render(); window.scrollTo(0, 0); },
   cfgReset() { if (!confirm('Restaurar os valores padrão das Configurações?')) return; S.cfg = Object.assign({}, CFG_PADRAO); salvarCfg(); render(); },
   fold(ds) { const k = ds.key; if (ABERTOS.has(k)) ABERTOS.delete(k); else ABERTOS.add(k); try { localStorage.setItem('pm_abertos', JSON.stringify([...ABERTOS])); } catch (e) { } render(); },
   evOpen(ds) { S.evOpen[ds.id] = Date.now(); render(); },
@@ -1795,12 +1925,16 @@ document.addEventListener('change', e => {
   if (ds.pag != null) { const p = J(S.d.trip.pagadores, {}); p[ds.pag] = el.value; S.d.trip.pagadores = JSON.stringify(p); persist('Viagens', S.d.trip); return scheduleRender(); }
   if (ds.inst != null) { let l = J(S.d.trip.instituicoes, []); l = el.checked ? [...new Set([...l, ds.inst])] : l.filter(x => x !== ds.inst); S.d.trip.instituicoes = JSON.stringify(l); persist('Viagens', S.d.trip); return scheduleRender(); }
   if (ds.aloc) {
-    const m = ds.aloc, mod = ds.mod;
+    const m = ds.aloc, mod = ds.mod, fam = ds.fam;
     let row = S.d.Alocacao.find(a => a.moeda === m); if (!row) row = newRow('Alocacao', { moeda: m, dados: '{}' }, true);
     const d = J(row.dados, {}); let v = Math.max(0, num(el.value));
-    const outros = sum(Object.keys(d).filter(k => k !== mod && S.X.mods.includes(k)), k => num(d[k]));
-    if (v > 100 - outros + 1e-9) { v = Math.max(0, 100 - outros); toast(`Limitado a ${n2(v)}% — a soma deve ser 100%.`, 'warn'); }
-    d[mod] = el.value === '' ? '' : String(+v.toFixed(4)); row.dados = JSON.stringify(d); persist('Alocacao', row); return scheduleRender();
+    d.familias = d.familias || {};
+    if (!d.familias[fam]) { d.familias[fam] = {}; Object.keys(d).forEach(k => { if (k !== 'familias') d.familias[fam][k] = d[k]; }); }   // parte da divisão antiga do grupo
+    const df = d.familias[fam];
+    const outros = sum(Object.keys(df).filter(k => k !== mod && S.X.mods.includes(k)), k => num(df[k]));
+    if (v > 100 - outros + 1e-9) { v = Math.max(0, 100 - outros); toast(`Limitado a ${n2(v)}% — a soma de cada família deve ser 100%.`, 'warn'); }
+    df[mod] = el.value === '' ? '' : String(+v.toFixed(4));
+    row.dados = JSON.stringify(d); persist('Alocacao', row); return scheduleRender();
   }
   if (ds.levar) {
     const [vid, m] = ds.levar.split('|');
@@ -1831,7 +1965,7 @@ async function carregarHome() {
     S.offline = true; ficarOffline();
   }
   r = sobreporFila(r);
-  S.trips = r.trips || []; S.insts = r.instituicoes || []; S.mustChange = !!r.mustChange; if (r.cfg) S.cfg = r.cfg;
+  S.trips = r.trips || []; S.insts = r.instituicoes || []; S.mustChange = !!r.mustChange; if (r.cfg) S.cfg = r.cfg; S.admin = !!r.admin;
   S.view = 'home'; if (S.mustChange && !S.offline) S.modal = 'settings'; render();
   if (!S.offline && lerFila().length) agendarEnvio(0);
 }
@@ -1860,7 +1994,7 @@ async function sair(silencioso) {
     if (!S.offline) { try { google.script.run.withFailureHandler(() => { }).api(S.token, 'logout', {}); } catch (e) { } }
     if (!n) { limparCachesViagens(); LS.del(chv('home')); }   // aparelho compartilhado: não deixa as viagens guardadas
   }
-  S.token = null; S.email = null; S.d = null; S.modal = null; S.offline = false; S.view = 'login'; store(); render();
+  S.token = null; S.email = null; S.d = null; S.modal = null; S.offline = false; S.admin = false; S.usuarios = null; S.view = 'login'; store(); render();
 }
 
 let cfgTimer = null;

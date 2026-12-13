@@ -2,7 +2,7 @@
 // Guarda a tela do app (página e ícones) para abrir rápido e permitir a instalação.
 // Os dados ficam guardados pelo próprio app, no aparelho, e são enviados quando a conexão volta.
 // Ao mudar qualquer arquivo da tela, aumente a versão abaixo (v2, v3...).
-const VERSAO = 'puxa-v4';
+const VERSAO = 'puxa-v5';
 const CASCA = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
