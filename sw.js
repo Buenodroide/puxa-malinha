@@ -2,12 +2,12 @@
 // Guarda a tela do app (página e ícones) para abrir rápido e permitir a instalação.
 // Os dados ficam guardados pelo próprio app, no aparelho, e são enviados quando a conexão volta.
 // Ao mudar qualquer arquivo da tela, aumente a versão abaixo (v2, v3...).
-const VERSAO = 'puxa-v5';
+const VERSAO = 'puxa-v6';
 const CASCA = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -21,7 +21,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  const daRede = fetch(e.request).then(r => {
+  // "no-cache": confere com o GitHub se há versão nova (o GitHub guarda a página em cache por 10 min)
+  const daRede = fetch(e.request, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copia = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, copia)); }
     return r;
   });
